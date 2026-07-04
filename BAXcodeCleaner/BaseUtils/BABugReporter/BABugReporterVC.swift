@@ -28,7 +28,7 @@ public class BABugReporterTableCell: NSTableCellView {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
@@ -56,6 +56,11 @@ public class BABugReporterTableCell: NSTableCellView {
         super.layout()
         self._titleTextField.frame = CGRect.init(x: 5, y: 0, width: self.bounds.width - 5, height: self.bounds.height)
     }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._titleTextField.textColor = BAXCTheme.primaryText
+    }
 }
 
 private class BABugReporterTableView: NSTableView {
@@ -73,7 +78,7 @@ public class BABugReporterVC: NSViewController, NSTextViewDelegate {
         result.backgroundColor = NSColor.clear
         result.alignment = NSTextAlignment.left
         let attrStr: NSMutableAttributedString = NSMutableAttributedString.init()
-        attrStr.append(NSAttributedString.init(string: "Please creat an issue of this repository on Github, and paste the content of crash log would be greatly helpful.", attributes: [NSAttributedString.Key.foregroundColor: NSColor.white, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 14)]))
+        attrStr.append(NSAttributedString.init(string: "Please creat an issue of this repository on Github, and paste the content of crash log would be greatly helpful.", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 14)]))
         result.textStorage?.setAttributedString(attrStr)
         return result
     }()
@@ -84,7 +89,7 @@ public class BABugReporterVC: NSViewController, NSTextViewDelegate {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
@@ -145,9 +150,16 @@ public class BABugReporterVC: NSViewController, NSTextViewDelegate {
     }
     
     override public func loadView() {
-        self.view = BADarkView()
+        let darkView = BADarkView()
+        self.view = darkView
         self.view.wantsLayer = true
-        self.view.layer!.backgroundColor = NSColor.init(red: 0.141, green: 0.125, blue: 0.137, alpha: 1.0).cgColor
+        self.view.layer!.backgroundColor = BAXCTheme.windowBackground.cgColor
+        darkView.onAppearanceChanged = { [weak self] in
+            guard let strongSelf = self else { return }
+            strongSelf.view.layer?.backgroundColor = BAXCTheme.windowBackground.cgColor
+            strongSelf._tableTipsTextField.textColor = BAXCTheme.primaryText
+            strongSelf._refreshIntroAttributedTextOnAppearanceChange()
+        }
     }
     
     override public func viewWillAppear() {
@@ -240,6 +252,12 @@ extension BABugReporterVC {
         self._tableView.addTableColumn(self._tableViewColumn0)
         self._tableView.addTableColumn(self._tableViewColumn1)
         self._tableView.gridStyleMask = [NSTableView.GridLineStyle.solidHorizontalGridLineMask]
+    }
+    
+    fileprivate func _refreshIntroAttributedTextOnAppearanceChange() {
+        let attrStr: NSMutableAttributedString = NSMutableAttributedString.init()
+        attrStr.append(NSAttributedString.init(string: "Please creat an issue of this repository on Github, and paste the content of crash log would be greatly helpful.", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 14)]))
+        self._introTextView.textStorage?.setAttributedString(attrStr)
     }
 }
 

@@ -20,7 +20,7 @@ fileprivate class BAXCAutoDismissAlertView: NSView {
     private lazy var _contentView: NSView = {
         let result: NSView = NSView()
         result.wantsLayer = true
-        result.layer!.backgroundColor = NSColor.init(calibratedRed: 0, green: 0, blue: 0, alpha: 0.5).cgColor
+        result.layer!.backgroundColor = BAXCTheme.hudBackground.cgColor
         result.layer!.cornerRadius = 8
         return result
     }()
@@ -31,7 +31,7 @@ fileprivate class BAXCAutoDismissAlertView: NSView {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.lightGray
+        result.textColor = BAXCTheme.hudText
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
@@ -51,6 +51,12 @@ fileprivate class BAXCAutoDismissAlertView: NSView {
         self.addSubview(self._bgView)
         self.addSubview(self._contentView)
         self._contentView.addSubview(self.msgTextField)
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._contentView.layer?.backgroundColor = BAXCTheme.hudBackground.cgColor
+        self.msgTextField.textColor = BAXCTheme.hudText
     }
     
     public override func layout() {

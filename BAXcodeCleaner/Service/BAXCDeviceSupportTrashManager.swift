@@ -14,19 +14,29 @@ public class BAXCDeviceSupportTrashManager: BAXCTrashDataManager {
         if appPaths == nil {
             return (nil, 0)
         }
-        var fullSize: Int = 0
-        var result: [(String, String?, Int)]? = nil
-        for pathItem in appPaths! {
+        let paths = appPaths!
+        let count = paths.count
+        var rawResults = Array<(String, String?, Int)?>(repeating: nil, count: count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let pathItem = paths[index]
             let name: String? = BAXCFileUtil.splitAbnormalPath(pathItem)
             let sizeItem: Int = BAXCFileUtil.size(pathItem)
-            if (sizeItem <= 0) {
-                continue
+            if sizeItem <= 0 {
+                return
             }
-            fullSize = fullSize + sizeItem
-            if result == nil {
-                result = []
-            }
-            result!.append((pathItem, name, sizeItem))
+            let row = (pathItem, name, sizeItem)
+            lock.lock()
+            rawResults[index] = row
+            lock.unlock()
+        }
+        var fullSize: Int = 0
+        var result: [(String, String?, Int)]? = nil
+        for item in rawResults {
+            guard let row = item else { continue }
+            fullSize += row.2
+            if result == nil { result = [] }
+            result!.append(row)
         }
         return (result, fullSize)
     }

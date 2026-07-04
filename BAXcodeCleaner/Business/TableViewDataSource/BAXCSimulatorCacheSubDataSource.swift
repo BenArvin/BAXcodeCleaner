@@ -17,7 +17,7 @@ public class BAXCSimulatorCacheSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "Caches for simulator devices, currently it means dyld file only, you can clean it if you don't need it."
+        return "Caches for simulator devices (currently dyld files only). Safe to remove if not needed."
     }
 
     public override func numberOfRows() -> Int {

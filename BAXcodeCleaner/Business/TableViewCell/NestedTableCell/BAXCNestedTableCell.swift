@@ -23,7 +23,7 @@ fileprivate class BAXCNestedTableHeaderCell: NSTableHeaderCell {
             return super.textColor
         }
         set {
-            super.textColor = NSColor.lightGray
+            super.textColor = BAXCTheme.secondaryText
         }
     }
 }
@@ -37,7 +37,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
     private lazy var _tableView: BAXCTableView = {
         let result: BAXCTableView = BAXCTableView.init()
         result.enableKeyEvent = false
-        result.backgroundColor = NSColor.black
+        result.backgroundColor = BAXCTheme.nestedTableBackground
         result.delegate = self
         result.dataSource = self
         result.menu = self._tableViewMenu
@@ -80,7 +80,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.isEditable = false
         result.isBordered = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byCharWrapping
@@ -93,7 +93,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.isEditable = false
         result.isBordered = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.lightGray
+        result.textColor = BAXCTheme.secondaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byClipping
@@ -131,6 +131,13 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         super.init(coder: coder)
     }
     
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._tableView.backgroundColor = BAXCTheme.nestedTableBackground
+        self._titleTextField.textColor = BAXCTheme.primaryText
+        self._sizeTextField.textColor = BAXCTheme.secondaryText
+    }
+    
     public override func prepareForReuse() {
         super.prepareForReuse()
         self.dataSource = nil
@@ -143,7 +150,6 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
     public override func layout() {
         super.layout()
         
-        // set value
         self._titleTextField.stringValue = self.dataSource!.title()
         
         var newState = BAXCTPCheckBox.State.Part
@@ -161,7 +167,6 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         let (totalSize, selectedSize) = self.dataSource!.size()
         self._updateSizeTextField(total: totalSize, selected: selectedSize)
         
-        // set frame
         var titleStrSize: CGSize = self._titleTextField.attributedStringValue.mc_sizeThatFits(maxWidth: CGFloat.greatestFiniteMagnitude, maxHeight: CGFloat.greatestFiniteMagnitude)
         titleStrSize = CGSize.init(width: titleStrSize.width + 10, height: titleStrSize.height)
         let sizeStrSize: CGSize = self._sizeTextField.attributedStringValue.mc_sizeThatFits(maxWidth: CGFloat.greatestFiniteMagnitude, maxHeight: CGFloat.greatestFiniteMagnitude)
@@ -173,7 +178,6 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         self._sizeTextField.frame = CGRect.init(x: self._titleTextField.frame.maxX, y: 9, width: ceil(sizeStrSize.width) + 2, height: 16)
         self._tipsBtn.frame = CGRect.init(x: self._sizeTextField.frame.maxX + 5, y: 2, width: 30, height: 30)
         
-        // set tableview
         for column in 0..<self.dataSource!.numberOfColumns() {
             let item: NSTableColumn = NSTableColumn.init(identifier: NSUserInterfaceItemIdentifier.init(String.init(format: "%d", column)))
             item.minWidth = self.dataSource!.minWidthFor(column: column)

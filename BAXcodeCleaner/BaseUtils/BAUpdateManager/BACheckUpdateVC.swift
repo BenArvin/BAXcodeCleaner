@@ -22,12 +22,12 @@ public class BACheckUpdateVC: NSViewController {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
         result.font = NSFont.systemFont(ofSize: 20, weight: NSFont.Weight.bold)
-        result.stringValue = "A new version is avaliable!"
+        result.stringValue = "A new version is available!"
         result.isHidden = true
         return result
     }()
@@ -48,12 +48,12 @@ public class BACheckUpdateVC: NSViewController {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
         result.font = NSFont.systemFont(ofSize: 18, weight: NSFont.Weight.regular)
-        result.stringValue = "There are currently no updates available."
+        result.stringValue = "You're already on the latest version."
         result.isHidden = true
         return result
     }()
@@ -64,12 +64,12 @@ public class BACheckUpdateVC: NSViewController {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
         result.font = NSFont.systemFont(ofSize: 18, weight: NSFont.Weight.regular)
-        result.stringValue = "Check for updates failed, please try again later."
+        result.stringValue = "Failed to check for updates. Please try again later."
         result.isHidden = true
         return result
     }()
@@ -92,9 +92,17 @@ public class BACheckUpdateVC: NSViewController {
     }
     
     override public func loadView() {
-        self.view = BADarkView()
+        let darkView = BADarkView()
+        self.view = darkView
         self.view.wantsLayer = true
-        self.view.layer!.backgroundColor = NSColor.init(red: 0.141, green: 0.125, blue: 0.137, alpha: 1.0).cgColor
+        self.view.layer!.backgroundColor = BAXCTheme.windowBackground.cgColor
+        darkView.onAppearanceChanged = { [weak self] in
+            guard let strongSelf = self else { return }
+            strongSelf.view.layer?.backgroundColor = BAXCTheme.windowBackground.cgColor
+            strongSelf._newVersionTitleTextField.textColor = BAXCTheme.primaryText
+            strongSelf._withoutNewTipsTextField.textColor = BAXCTheme.primaryText
+            strongSelf._errorTipsTextField.textColor = BAXCTheme.primaryText
+        }
     }
     
     override public func viewWillAppear() {
@@ -158,7 +166,7 @@ extension BACheckUpdateVC {
                     self._newVersionContentTextView.isHidden = false
                     self._withoutNewTipsTextField.isHidden = true
                     let attrStr: NSMutableAttributedString = NSMutableAttributedString.init()
-                    attrStr.append(NSAttributedString.init(string: String.init(format: "%@ is now avaliable, you can download form here:\n", newVersion!), attributes: [NSAttributedString.Key.foregroundColor: NSColor.white, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18, weight: NSFont.Weight.regular)]))
+                    attrStr.append(NSAttributedString.init(string: String.init(format: "%@ is now available, you can download it from here:\n", newVersion!), attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18, weight: NSFont.Weight.regular)]))
                     attrStr.append(NSAttributedString.init(string: BAUpdateManager.Constants.Repo.DownloadLink, attributes: [NSAttributedString.Key.link : BAUpdateManager.Constants.Repo.DownloadLink, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18, weight: NSFont.Weight.regular)]))
                     self._newVersionContentTextView.textStorage?.setAttributedString(attrStr)
                 }

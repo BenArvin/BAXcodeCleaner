@@ -17,7 +17,7 @@ public class BAXCSimulatorDeviceSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "Simulator devices and datas for Xcode, clean it if unnecessary."
+        return "Simulator devices and their data used by Xcode. Remove the ones you no longer need."
     }
 
     public override func numberOfRows() -> Int {
@@ -310,10 +310,12 @@ public class BAXCSimulatorDeviceSubDataSource: BAXCTableViewSubDataSource {
             return
         }
         var superSelected = false
+        var anyDeviceCleaned = false
         for (level, path, _, _, _, _, state) in self.simulatoInfos! {
             if level == 0 {
                 if state == 1 {
                     superSelected = true
+                    anyDeviceCleaned = true
                     BAXCSimulatorDeviceTrashManager.clean(path)
                 } else {
                     superSelected = false
@@ -323,6 +325,9 @@ public class BAXCSimulatorDeviceSubDataSource: BAXCTableViewSubDataSource {
                     BAXCFileUtil.recycle(path)
                 }
             }
+        }
+        if anyDeviceCleaned {
+            BAXCSimulatorDeviceTrashManager.cleanUnavailable()
         }
     }
     

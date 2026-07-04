@@ -58,33 +58,42 @@ public class BAXCSimulatorDeviceTrashManager: BAXCTrashDataManager {
         if appPaths == nil {
             return (nil, 0)
         }
-        var fullSize: Int = 0
-        var result: [(Int, String, String?, String?, String?, Int)]? = nil
-        for pathItem in appPaths! {
+        let paths = appPaths!
+        let count = paths.count
+        var perDeviceRows = Array<[(Int, String, String?, String?, String?, Int)]?>(repeating: nil, count: count)
+        var perDeviceSize = Array<Int>(repeating: 0, count: count)
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let pathItem = paths[index]
             let name: String? = BAXCFileUtil.splitAbnormalPath(pathItem)
             let devicePlistPath: String? = BAXCFileUtil.assemblePath(pathItem, "device.plist")
             let deviceType: String? = BAXCPlistAnalyzer.read(path: devicePlistPath, key: "deviceType") as? String
             let runtime: String? = BAXCPlistAnalyzer.read(path: devicePlistPath, key: "runtime") as? String
-            var sizeItem: Int = 0
             let dataPath = BAXCSimulatorHelper._buildDataPath(pathItem)
+            var sizeItem: Int = 0
             if dataPath != nil {
                 sizeItem = BAXCFileUtil.size(dataPath)
             }
-            if (sizeItem <= 0) {
-                continue
+            if sizeItem <= 0 {
+                return
             }
-            fullSize = fullSize + sizeItem
-            if result == nil {
-                result = []
-            }
-            fullSize = fullSize + sizeItem
-            result!.append((0, pathItem, name, BAXCSimulatorHelper._getLastPart(deviceType), BAXCSimulatorHelper._getLastPart(runtime), sizeItem))
+            var rows: [(Int, String, String?, String?, String?, Int)] = []
+            rows.append((0, pathItem, name, BAXCSimulatorHelper._getLastPart(deviceType), BAXCSimulatorHelper._getLastPart(runtime), sizeItem))
             let deadCachePath = BAXCSimulatorHelper._buildDeadCachePath(pathItem)
             let deadCacheSize = BAXCFileUtil.size(deadCachePath)
             if deadCachePath != nil && deadCacheSize > 0 {
-                result!.append((1, deadCachePath!, "DeadCaches", "", "", deadCacheSize))
-                result!.append((1, dataPath!, "Others", "", "", sizeItem - deadCacheSize))
+                rows.append((1, deadCachePath!, "DeadCaches", "", "", deadCacheSize))
+                rows.append((1, dataPath!, "Others", "", "", sizeItem - deadCacheSize))
             }
+            perDeviceRows[index] = rows
+            perDeviceSize[index] = sizeItem
+        }
+        var fullSize: Int = 0
+        var result: [(Int, String, String?, String?, String?, Int)]? = nil
+        for index in 0..<count {
+            guard let rows = perDeviceRows[index] else { continue }
+            fullSize += perDeviceSize[index]
+            if result == nil { result = [] }
+            result!.append(contentsOf: rows)
         }
         return (result, fullSize)
     }
@@ -93,17 +102,18 @@ public class BAXCSimulatorDeviceTrashManager: BAXCTrashDataManager {
         if path == nil || path!.isEmpty {
             return
         }
-        let dataPath = BAXCSimulatorHelper._buildDataPath(path!)
-        if dataPath == nil {
-            return
+        let udid: String? = BAXCFileUtil.splitAbnormalPath(path!)
+        if udid != nil && !udid!.isEmpty {
+            BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "delete", udid!])
         }
-        let innerPaths: [String]? = BAXCFileUtil.contentsOfDir(dataPath!)
-        if innerPaths == nil {
-            return
+        let (existed, _) = BAXCFileUtil.isPathExisted(path!)
+        if existed {
+            BAXCFileUtil.recycle(path!)
         }
-        for innerPathItem in innerPaths! {
-            BAXCFileUtil.recycle(innerPathItem)
-        }
+    }
+
+    public class func cleanUnavailable() {
+        BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "delete", "unavailable"])
     }
 }
 
@@ -113,25 +123,38 @@ public class BAXCSimulatorCacheTrashManager: BAXCTrashDataManager {
         if innerPaths == nil {
             return (nil, 0)
         }
-        var fullSize: Int = 0
-        var result: [(String, String?, String?, Int)]? = nil
+        var dyldPaths: [String] = []
         for innerPathItem in innerPaths! {
-            let dyldPaths: [String]? = BAXCFileUtil.contentsOfDir(innerPathItem)
-            if dyldPaths == nil {
+            guard let inners = BAXCFileUtil.contentsOfDir(innerPathItem) else {
                 continue
             }
-            for dyldPathItem in dyldPaths! {
-                let name: String? = BAXCFileUtil.splitAbnormalPath(dyldPathItem)
-                let sizeItem: Int = BAXCFileUtil.size(dyldPathItem)
-                if (sizeItem <= 0) {
-                    continue
-                }
-                fullSize = fullSize + sizeItem
-                if result == nil {
-                    result = []
-                }
-                result!.append((dyldPathItem, name, BAXCSimulatorHelper._getLastSecondPart(name), sizeItem))
+            dyldPaths.append(contentsOf: inners)
+        }
+        if dyldPaths.isEmpty {
+            return (nil, 0)
+        }
+        let count = dyldPaths.count
+        var rawResults = Array<(String, String?, String?, Int)?>(repeating: nil, count: count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let dyldPathItem = dyldPaths[index]
+            let name: String? = BAXCFileUtil.splitAbnormalPath(dyldPathItem)
+            let sizeItem: Int = BAXCFileUtil.size(dyldPathItem)
+            if sizeItem <= 0 {
+                return
             }
+            let row: (String, String?, String?, Int) = (dyldPathItem, name, BAXCSimulatorHelper._getLastSecondPart(name), sizeItem)
+            lock.lock()
+            rawResults[index] = row
+            lock.unlock()
+        }
+        var fullSize: Int = 0
+        var result: [(String, String?, String?, Int)]? = nil
+        for item in rawResults {
+            guard let row = item else { continue }
+            fullSize += row.3
+            if result == nil { result = [] }
+            result!.append(row)
         }
         return (result, fullSize)
     }

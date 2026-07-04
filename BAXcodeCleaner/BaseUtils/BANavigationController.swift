@@ -12,9 +12,19 @@ public class BAViewController: NSViewController {
     public weak var navigationController: BANavigationController? = nil
     
     override public func loadView() {
-        self.view = BADarkView()
+        let darkView = BADarkView()
+        self.view = darkView
         self.view.wantsLayer = true
-        self.view.layer!.backgroundColor = NSColor.init(red: 0.141, green: 0.125, blue: 0.137, alpha: 1.0).cgColor
+        self.view.layer!.backgroundColor = BAXCTheme.windowBackground.cgColor
+        darkView.onAppearanceChanged = { [weak self] in
+            guard let strongSelf = self else { return }
+            strongSelf.view.layer?.backgroundColor = BAXCTheme.windowBackground.cgColor
+            strongSelf.onEffectiveAppearanceChanged()
+        }
+    }
+    
+    /// 子类可重写此方法，在系统外观（浅色/深色）切换后刷新自身 UI
+    open func onEffectiveAppearanceChanged() {
     }
     
     public override var title: String? {

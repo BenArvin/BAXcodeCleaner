@@ -14,22 +14,32 @@ public class BAXCDerivedDataTrashManager: BAXCTrashDataManager {
         if itemPaths == nil {
             return (nil, 0)
         }
-        var fullSize: Int = 0
-        var result: [(String, String?, String?, String?, Int)]? = nil
-        for pathItem in itemPaths! {
+        let paths = itemPaths!
+        let count = paths.count
+        var rawResults = Array<(String, String?, String?, String?, Int)?>(repeating: nil, count: count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let pathItem = paths[index]
             let name: String? = BAXCFileUtil.splitAbnormalPath(pathItem)
             let infoPath: String? = BAXCFileUtil.assemblePath(pathItem, "info.plist")
             let workspacePath: String? = BAXCPlistAnalyzer.read(path: infoPath, key: "WorkspacePath") as? String
             let lastUpdateTime: String? = (BAXCPlistAnalyzer.read(path: infoPath, key: "LastAccessedDate") as? Date)?.mc_toSecStr()
             let sizeItem: Int = BAXCFileUtil.size(pathItem)
-            if (sizeItem <= 0) {
-                continue
+            if sizeItem <= 0 {
+                return
             }
-            fullSize = fullSize + sizeItem
-            if result == nil {
-                result = []
-            }
-            result!.append((pathItem, name, workspacePath, lastUpdateTime, sizeItem))
+            let row = (pathItem, name, workspacePath, lastUpdateTime, sizeItem)
+            lock.lock()
+            rawResults[index] = row
+            lock.unlock()
+        }
+        var fullSize: Int = 0
+        var result: [(String, String?, String?, String?, Int)]? = nil
+        for item in rawResults {
+            guard let row = item else { continue }
+            fullSize += row.4
+            if result == nil { result = [] }
+            result!.append(row)
         }
         return (result, fullSize)
     }

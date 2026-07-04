@@ -36,7 +36,6 @@ public class BAXCTableViewDataSource {
                                                     BAXCSimulatorCacheSubDataSource(),
                                                     BAXCEmbeddedAppDeltasSubDataSource(),
                                                     BAXCApplicationsSubDataSource()]
-//        let result: [BAXCTableViewSubDataSource] = [BAXCEmbeddedAppDeltasSubDataSource()]
         for subDSItem in result {
             subDSItem.onRowCheckBtnSelected = self._onSubDSRowCheckBtnSelected
             subDSItem.onSectionCheckBtnSelected = self._onSubDSSectionCheckBtnSelected

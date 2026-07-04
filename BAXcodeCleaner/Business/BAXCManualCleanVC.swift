@@ -41,19 +41,13 @@ class BAXCManualCleanVC: BAViewController {
         return result
     }()
     
-    private lazy var _backBtn: NSButton = {
-        let result: NSButton = NSButton.init(title: "", target: self, action: #selector(_onBackBtnSelected(_:)))
-        result.bezelStyle = NSButton.BezelStyle.regularSquare
-        result.image = NSImage(named: NSImage.Name("arrow-left-white"))
-        result.imageScaling = NSImageScaling.scaleAxesIndependently
-        result.imagePosition = NSControl.ImagePosition.imageOnly
-        return result
-    }()
-    
     private lazy var _refreshBtn: NSButton = {
         let result: NSButton = NSButton.init(title: "", target: self, action: #selector(_onRefreshBtnSelected(_:)))
         result.bezelStyle = NSButton.BezelStyle.regularSquare
-        result.image = NSImage(named: NSImage.Name("refresh-white"))
+        result.image = BAXCTheme.templateImage(named: "refresh-white")
+        if #available(OSX 10.14, *) {
+            result.contentTintColor = BAXCTheme.primaryText
+        }
         result.imageScaling = NSImageScaling.scaleAxesIndependently
         result.imagePosition = NSControl.ImagePosition.imageOnly
         return result
@@ -70,7 +64,7 @@ class BAXCManualCleanVC: BAViewController {
         result.isEditable = false
         result.isBordered = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.lightGray
+        result.textColor = BAXCTheme.secondaryText
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
@@ -101,11 +95,18 @@ class BAXCManualCleanVC: BAViewController {
         super.viewDidLoad()
     }
     
+    public override func onEffectiveAppearanceChanged() {
+        super.onEffectiveAppearanceChanged()
+        self._sizeTextField.textColor = BAXCTheme.secondaryText
+        if #available(OSX 10.14, *) {
+            self._refreshBtn.contentTintColor = BAXCTheme.primaryText
+        }
+    }
+    
     override func viewWillAppear() {
         super.viewWillAppear()
         if self._tableContainerView.superview != self.view {
             self.view.addSubview(self._topBar)
-            self._topBar.addSubview(self._backBtn)
             self._topBar.addSubview(self._refreshBtn)
             self._topBar.addSubview(self._selAllCheckBox)
             self._topBar.addSubview(self._sizeTextField)
@@ -257,8 +258,7 @@ extension BAXCManualCleanVC {
         
         self._tableContainerView.frame = CGRect.init(x: leftMargin, y: self._cleanBtn.frame.maxY + 10, width: self.view.bounds.width - leftMargin - rightMargin, height: self._topBar.frame.minY - self._cleanBtn.frame.maxY - 10 - 5)
         
-        self._backBtn.frame = CGRect.init(x: 0, y: 0, width: 30, height: 30)
-        self._refreshBtn.frame = CGRect.init(x: self._backBtn.frame.maxX + 5, y: 0, width: 30, height: 30)
+        self._refreshBtn.frame = CGRect.init(x: 0, y: 0, width: 30, height: 30)
         self._selAllCheckBox.frame = CGRect.init(x: self._topBar.bounds.width - 16 - 10, y: 4, width: 16, height: 16)
         self._sizeTextField.frame = CGRect.init(x: self._refreshBtn.frame.maxX + 15, y: 3, width: self._selAllCheckBox.frame.minX - self._refreshBtn.frame.maxX - 30, height: 18)
         self._tableView.sizeLastColumnToFit()
@@ -280,10 +280,6 @@ extension BAXCManualCleanVC {
         }
     }
     
-    @objc private func _onBackBtnSelected(_ sender: NSButton?) {
-        self.navigationController!.popViewControllerAnimated(true, completion: nil)
-    }
-    
     @objc private func _onCleanBtnSelected(_ sender: NSButton?) {
         DispatchQueue.global().async{[weak self] in
             guard let strongSelf = self else {
@@ -299,10 +295,10 @@ extension BAXCManualCleanVC {
                 }
                 let alert: NSAlert = NSAlert.init()
                 alert.alertStyle = NSAlert.Style.critical
-                alert.messageText = "Are you sure to clean those files?"
-                alert.informativeText = "Take it easy, you can find and retrive those files from Trash🗑 if you regret it. The world won't be destroyed."
-                alert.addButton(withTitle: "YES")
-                alert.addButton(withTitle: "NO")
+                alert.messageText = "Are you sure you want to clean these files?"
+                alert.informativeText = "⚠️ The selected files will be permanently deleted and cannot be recovered. Please make sure you really want to remove them before continuing."
+                alert.addButton(withTitle: "Clean")
+                alert.addButton(withTitle: "Cancel")
                 let res: NSApplication.ModalResponse = alert.runModal()
                 if res != NSApplication.ModalResponse.alertFirstButtonReturn {
                     return
@@ -325,8 +321,8 @@ extension BAXCManualCleanVC {
                                 strongSelf5._loadingView.hide()
                                 let alert: NSAlert = NSAlert.init()
                                 alert.alertStyle = NSAlert.Style.critical
-                                alert.messageText = "Clean failed!"
-                                alert.informativeText = errorMsg == nil ? "unknown" : errorMsg!
+                                alert.messageText = "Clean failed."
+                                alert.informativeText = errorMsg == nil ? "Unknown error." : errorMsg!
                                 alert.addButton(withTitle: "OK")
                                 alert.runModal()
                             }
@@ -401,9 +397,9 @@ extension BAXCManualCleanVC {
             let alert: NSAlert = NSAlert.init()
             alert.alertStyle = NSAlert.Style.critical
             alert.messageText = "Clean finished!"
-            alert.addButton(withTitle: "👍")
-            alert.informativeText = String.init(format: "%@ has been cleaned, bravo! 🎉", String.init(fromSize: cleanedSize))
-            alert.addButton(withTitle: "Research")
+            alert.addButton(withTitle: "Done 👍")
+            alert.informativeText = String.init(format: "%@ cleaned successfully. 🎉", String.init(fromSize: cleanedSize))
+            alert.addButton(withTitle: "Scan again")
             let res: NSApplication.ModalResponse = alert.runModal()
             if res == NSApplication.ModalResponse.alertFirstButtonReturn {
                 strongSelf.navigationController?.popViewControllerAnimated(true, completion: nil)

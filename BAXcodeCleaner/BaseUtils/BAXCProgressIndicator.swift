@@ -23,7 +23,7 @@ public class BAXCProgressIndicator: NSView {
         let result: BAXCBlockView = BAXCBlockView()
         result.wantsLayer = true
         result.isEnabled = false
-        result.layer!.backgroundColor = NSColor.init(calibratedRed: 0, green: 0, blue: 0, alpha: 0.5).cgColor
+        result.layer!.backgroundColor = BAXCTheme.hudBackground.cgColor
         return result
     }()
     
@@ -50,7 +50,7 @@ public class BAXCProgressIndicator: NSView {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.lightGray
+        result.textColor = BAXCTheme.hudText
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
@@ -83,6 +83,12 @@ public class BAXCProgressIndicator: NSView {
                                             width: size,
                                             height: size)
         self._msgTextField.frame = CGRect.init(x: 0, y: self._indicator.frame.minY - 18 - 5, width: self.bounds.width, height: 18)
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._bgView.layer?.backgroundColor = BAXCTheme.hudBackground.cgColor
+        self._msgTextField.textColor = BAXCTheme.hudText
     }
 }
 

@@ -17,7 +17,7 @@ public class BAXCEmbeddedAppDeltasSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "App installation cache for Xcode."
+        return "App installation cache used by Xcode when deploying to a device. Safe to remove."
     }
 
     public override func numberOfRows() -> Int {

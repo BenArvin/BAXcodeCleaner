@@ -18,8 +18,7 @@ public class BAXCEmbeddedAppDeltasTrashManager: BAXCTrashDataManager {
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale.current
         dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        var fullSize: Int = 0
-        var result: [(String, String?, String?, Int)]? = nil
+        var leafPaths: [String] = []
         for folderItem in folders {
             guard let firstInners = BAXCFileUtil.contentsOfDir(folderItem) else {
                 continue
@@ -28,41 +27,55 @@ public class BAXCEmbeddedAppDeltasTrashManager: BAXCTrashDataManager {
                 guard let secondInners = BAXCFileUtil.contentsOfDir(firstInnerItem) else {
                     continue
                 }
-                for secondInnerItem in secondInners {
-                    let sizeTmp = BAXCFileUtil.size(secondInnerItem)
-                    if sizeTmp <= 0 {
+                leafPaths.append(contentsOf: secondInners)
+            }
+        }
+        if leafPaths.isEmpty {
+            return (nil, 0)
+        }
+        let count = leafPaths.count
+        var rawResults = Array<(String, String?, String?, Int)?>(repeating: nil, count: count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            let secondInnerItem = leafPaths[index]
+            let sizeTmp = BAXCFileUtil.size(secondInnerItem)
+            if sizeTmp <= 0 {
+                return
+            }
+            var realFileName: String? = nil
+            var lastModifyDateStr: String? = nil
+            if let fileItems = BAXCFileUtil.contentsOfDir(secondInnerItem) {
+                for fileItem in fileItems {
+                    let fileItemURl = URL.init(fileURLWithPath: fileItem)
+                    let fileItemName = fileItemURl.lastPathComponent
+                    if !(fileItemName as NSString).hasSuffix(".app") {
                         continue
                     }
-                    if result == nil {
-                        result = []
-                    }
-                    fullSize = fullSize + sizeTmp
-                    if let fileItems = BAXCFileUtil.contentsOfDir(secondInnerItem) {
-                        for fileItem in fileItems {
-                            let fileItemURl = URL.init(fileURLWithPath: fileItem)
-                            let fileItemName = fileItemURl.lastPathComponent
-                            if !(fileItemName as NSString).hasSuffix(".app") {
-                                continue
-                            }
-                            let realFileName = fileItemName.replacingOccurrences(of: ".app", with: "")
-                            do {
-                                let atts = try fileItemURl.resourceValues(forKeys: [.contentModificationDateKey])
-                                if let lastModifyDate = atts.contentModificationDate {
-                                    let lastModifyDateStr = dateFormatter.string(from: lastModifyDate)
-                                    result!.append((secondInnerItem, realFileName, lastModifyDateStr, sizeTmp))
-                                } else {
-                                    result!.append((secondInnerItem, realFileName, "⚠️", sizeTmp))
-                                }
-                            } catch {
-                                result!.append((secondInnerItem, realFileName, "⚠️", sizeTmp))
-                            }
-                            break
-                        }
+                    realFileName = fileItemName.replacingOccurrences(of: ".app", with: "")
+                    if let atts = try? fileItemURl.resourceValues(forKeys: [.contentModificationDateKey]),
+                       let lastModifyDate = atts.contentModificationDate {
+                        lastModifyDateStr = dateFormatter.string(from: lastModifyDate)
                     } else {
-                        result!.append((secondInnerItem, "⚠️", "⚠️", sizeTmp))
+                        lastModifyDateStr = "⚠️"
                     }
+                    break
                 }
             }
+            let row: (String, String?, String?, Int) = (secondInnerItem,
+                                                         realFileName ?? "⚠️",
+                                                         lastModifyDateStr ?? "⚠️",
+                                                         sizeTmp)
+            lock.lock()
+            rawResults[index] = row
+            lock.unlock()
+        }
+        var fullSize: Int = 0
+        var result: [(String, String?, String?, Int)]? = nil
+        for item in rawResults {
+            guard let row = item else { continue }
+            fullSize += row.3
+            if result == nil { result = [] }
+            result!.append(row)
         }
         return (result, fullSize)
     }

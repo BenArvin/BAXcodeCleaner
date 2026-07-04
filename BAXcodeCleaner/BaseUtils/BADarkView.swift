@@ -9,8 +9,15 @@
 import Cocoa
 
 public class BADarkView: NSView {
+    /// 外观变化时回调，用于让宿主刷新 layer 颜色
+    public var onAppearanceChanged: (() -> Void)?
+    
     public override func layout() {
         super.layout()
-        self.appearance = NSAppearance.init(named: .darkAqua)
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.onAppearanceChanged?()
     }
 }

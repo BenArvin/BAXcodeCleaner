@@ -67,12 +67,10 @@ extension BAXCFileUtil {
         if existed == false {
             return
         }
-        let url: URL = URL.init(fileURLWithPath: path)
-        let sema: DispatchSemaphore = DispatchSemaphore.init(value: 0)
-        NSWorkspace.shared.recycle([url], completionHandler: { (urls, error) in
-            sema.signal()
-        })
-        sema.wait()
+        do {
+            try FileManager.default.removeItem(atPath: path)
+        } catch {
+        }
     }
     
     public class func recycleContents(_ path: String) {
@@ -237,35 +235,40 @@ extension BAXCFileUtil {
     /// Get size(Byte)
     /// - Parameter path: String
     public class func size(_ path: String?) -> Int {
-        guard let path = path else {
-            return 0
-        }
-        var isDir = ObjCBool.init(false)
-        let existed: Bool = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
-        if !existed {
+        guard let path = path, !path.isEmpty else {
             return 0
         }
         let pathURL = URL.init(fileURLWithPath: path)
-        do {
-            let atts = try pathURL.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileResourceTypeKey])
-            var result = atts.totalFileAllocatedSize ?? 0
-            if !isDir.boolValue {
-                return result
-            }
-            if atts.fileResourceType == .symbolicLink {
-                return result
-            }
-            do {
-                let items = try FileManager.default.contentsOfDirectory(atPath: path)
-                for item in items {
-                    result = result + self.size(pathURL.appendingPathComponent(item).path)
-                }
-                return result
-            } catch {
-                return result
-            }
-        } catch {
+        let resourceKeys: [URLResourceKey] = [.totalFileAllocatedSizeKey,
+                                              .fileAllocatedSizeKey,
+                                              .isRegularFileKey,
+                                              .isSymbolicLinkKey,
+                                              .isDirectoryKey]
+        let keySet = Set(resourceKeys)
+        guard let rootValues = try? pathURL.resourceValues(forKeys: keySet) else {
             return 0
         }
+        if rootValues.isDirectory != true || rootValues.isSymbolicLink == true {
+            return rootValues.totalFileAllocatedSize ?? rootValues.fileAllocatedSize ?? 0
+        }
+        var total: Int = rootValues.totalFileAllocatedSize ?? rootValues.fileAllocatedSize ?? 0
+        guard let enumerator = FileManager.default.enumerator(
+            at: pathURL,
+            includingPropertiesForKeys: resourceKeys,
+            options: [],
+            errorHandler: { _, _ in return true }
+        ) else {
+            return total
+        }
+        for case let fileURL as URL in enumerator {
+            guard let v = try? fileURL.resourceValues(forKeys: keySet) else {
+                continue
+            }
+            if v.isSymbolicLink == true {
+                continue
+            }
+            total += v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0
+        }
+        return total
     }
 }

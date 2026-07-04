@@ -26,7 +26,7 @@ public class BAXCFileSizeCell: BAXCTableViewCell {
         result.isEditable = false
         result.isBordered = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byCharWrapping
@@ -54,5 +54,10 @@ public class BAXCFileSizeCell: BAXCTableViewCell {
     public override func layout() {
         super.layout()
         self._sizeTextField.frame = CGRect.init(x: 0, y: 0, width: self.bounds.width, height: self.bounds.height)
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._sizeTextField.textColor = BAXCTheme.primaryText
     }
 }

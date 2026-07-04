@@ -61,18 +61,29 @@ public class BAXCTPCheckBox: NSView {
         self._btn.frame = self.bounds
         switch self.state {
         case State.Check:
-            self._btn.image = NSImage(named: NSImage.Name("check-white"))
-            (self._btn.cell as! NSButtonCell).backgroundColor = NSColor.init(calibratedRed: 0, green: 0.3, blue: 0.9, alpha: 1)
+            self._btn.image = BAXCTheme.templateImage(named: "check-white")
+            if #available(OSX 10.14, *) {
+                self._btn.contentTintColor = NSColor.white
+            }
+            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxOn
             break
         case State.Part:
-            self._btn.image = NSImage(named: NSImage.Name("minus-white"))
-            (self._btn.cell as! NSButtonCell).backgroundColor = NSColor.init(calibratedRed: 0, green: 0.2, blue: 0.9, alpha: 1)
+            self._btn.image = BAXCTheme.templateImage(named: "minus-white")
+            if #available(OSX 10.14, *) {
+                self._btn.contentTintColor = NSColor.white
+            }
+            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxPart
             break
         default:
             self._btn.image = nil
-            (self._btn.cell as! NSButtonCell).backgroundColor = NSColor.init(calibratedRed: 0.373, green: 0.376, blue: 0.38, alpha: 1)
+            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxOff
             break
         }
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsLayout = true
     }
 }
 

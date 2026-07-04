@@ -17,7 +17,7 @@ public class BAXCDerivedDataSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "Temporary data for your projects, it will regenerated when build project next time, but it also means your next build will be a long journey."
+        return "Temporary data for your projects. It will be regenerated next time you build, but it also means your next build will take much longer."
     }
 
     public override func numberOfRows() -> Int {
@@ -35,7 +35,7 @@ public class BAXCDerivedDataSubDataSource: BAXCTableViewSubDataSource {
         if column == 0 {
             return "name"
         } else if column == 1 {
-            return "last update time"
+            return "last modified"
         } else if column == 2 {
             return "path"
         } else if column == 3 {

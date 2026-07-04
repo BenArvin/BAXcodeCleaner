@@ -17,7 +17,7 @@ public class BAXCDeviceSupportSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "Device support files for iPhone devices ever connected to your computer. It will regenerated when connect iPhone device next time, but it always cost a lot of time."
+        return "Device support files for iPhone devices that have been connected to your computer. They will be regenerated next time you connect an iPhone, but the process always takes a long time."
     }
     
     public override func numberOfRows() -> Int {

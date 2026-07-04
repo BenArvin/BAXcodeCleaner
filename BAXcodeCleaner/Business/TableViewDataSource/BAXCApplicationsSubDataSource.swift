@@ -17,7 +17,7 @@ public class BAXCApplicationsSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "There might be several Xcode applications in your computer, you can clean old versions if you don't it anymore."
+        return "There may be several Xcode applications on your computer. You can clean up old versions if you no longer need them."
     }
 
     public override func numberOfRows() -> Int {

@@ -29,7 +29,7 @@ public class BAXCTableViewSubDataSource: NSObject {
     public func totalHeight() -> CGFloat {
         var result: CGFloat = BAXCNestedTableCell.minHeight()
         for row in 0..<self.numberOfRows() {
-            result = result + self.height(for: row) + 1 // 1px for divid line
+            result = result + self.height(for: row) + 1
         }
         return result < 200 ? 200 : result
     }

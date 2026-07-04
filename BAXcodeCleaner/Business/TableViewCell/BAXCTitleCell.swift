@@ -25,7 +25,7 @@ public class BAXCTitleCell: BAXCTableViewCell {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = NSColor.white
+        result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byCharWrapping
@@ -52,5 +52,10 @@ public class BAXCTitleCell: BAXCTableViewCell {
     public override func layout() {
         super.layout()
         self._titleTextField.frame = CGRect.init(x: 5, y: 0, width: self.bounds.width - 5, height: self.bounds.height)
+    }
+    
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self._titleTextField.textColor = BAXCTheme.primaryText
     }
 }
