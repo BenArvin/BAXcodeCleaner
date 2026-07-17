@@ -8,6 +8,7 @@ BUILD_DIR="${ROOT}/build/${CONFIGURATION}"
 
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}"
+xattr -w com.apple.xcode.CreatedByBuildSystem true "${BUILD_DIR}"
 
 xcodebuild -project ${PROJECT_NAME}.xcodeproj -scheme "${PROJECT_NAME}" -configuration ${CONFIGURATION} CODE_SIGNING_REQUIRED=NO CONFIGURATION_BUILD_DIR="${BUILD_DIR}" clean build
 
