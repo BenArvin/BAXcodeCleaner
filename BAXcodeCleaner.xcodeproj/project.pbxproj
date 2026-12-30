@@ -37,6 +37,7 @@
 		E487978023BA201300087258 /* BAXCBlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E487977F23BA201300087258 /* BAXCBlockView.swift */; };
 		E493A94B23B3056E00F8FE78 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E493A94A23B3056E00F8FE78 /* AppDelegate.swift */; };
 		E493A94F23B3057000F8FE78 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E493A94E23B3057000F8FE78 /* Assets.xcassets */; };
+		1C0A11BE2F0000000000A002 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 1C0A11BE2F0000000000A001 /* AppIcon.icon */; };
 		E493A95E23B3057000F8FE78 /* BAXcodeCleanerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E493A95D23B3057000F8FE78 /* BAXcodeCleanerTests.swift */; };
 		E493A96923B3057000F8FE78 /* BAXcodeCleanerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E493A96823B3057000F8FE78 /* BAXcodeCleanerUITests.swift */; };
 		E497EE2723B7365300D9212E /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497EE2623B7365300D9212E /* main.swift */; };
@@ -117,6 +118,7 @@
 		E493A94723B3056E00F8FE78 /* BAXcodeCleaner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BAXcodeCleaner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E493A94A23B3056E00F8FE78 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		E493A94E23B3057000F8FE78 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1C0A11BE2F0000000000A001 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E493A95323B3057000F8FE78 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E493A95423B3057000F8FE78 /* BAXcodeCleaner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BAXcodeCleaner.entitlements; sourceTree = "<group>"; };
 		E493A95923B3057000F8FE78 /* BAXcodeCleanerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BAXcodeCleanerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -231,6 +233,7 @@
 				E497EE2D23B74F6400D9212E /* BaseUtils */,
 				E497EE2623B7365300D9212E /* main.swift */,
 				E493A94E23B3057000F8FE78 /* Assets.xcassets */,
+				1C0A11BE2F0000000000A001 /* AppIcon.icon */,
 				E493A95323B3057000F8FE78 /* Info.plist */,
 				E493A95423B3057000F8FE78 /* BAXcodeCleaner.entitlements */,
 			);
@@ -460,6 +463,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E493A94F23B3057000F8FE78 /* Assets.xcassets in Resources */,
+				1C0A11BE2F0000000000A002 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -705,7 +709,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 3.0.0;
+				MARKETING_VERSION = 3.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.BenArvin.BAXcodeCleaner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -727,7 +731,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 3.0.0;
+				MARKETING_VERSION = 3.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.BenArvin.BAXcodeCleaner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

@@ -30,6 +30,19 @@ public class BAXCTableView: NSTableView {
             super.keyUp(with: event)
         }
     }
+    
+    /// 内嵌在分组卡片里的表格高度固定、不做纵向滚动，开启后阻止系统「滚到可见位置」。
+    public var disallowAutoScroll: Bool = false
+    
+    /// 点击行时 AppKit 会调用 `scrollToVisible` 把该行滚进可视区。
+    /// 分组内的行本来就全部可见，不需要自动滚动，在这里直接拦掉。
+    @discardableResult
+    override public func scrollToVisible(_ rect: NSRect) -> Bool {
+        if self.disallowAutoScroll {
+            return false
+        }
+        return super.scrollToVisible(rect)
+    }
 }
 
 /// 表头单元格完全自绘。
@@ -66,16 +79,11 @@ public class BAXCTableHeaderCell: NSTableHeaderCell {
 /// 固定表头高度。
 /// 系统默认表头高度随版本变化，而分组卡片的总高度是提前算好的，
 /// 两边对不上就会把最后一行裁掉，所以这里把高度钉死。
+/// 必须覆写 `setFrameSize`：系统布局表头时不经过 `frame` 的 setter，只覆写 `frame` 拦不住，
+/// 表头会变回系统默认的 28，内容比容器高出 4pt，点击末行就会整体上移。
 public class BAXCTableHeaderView: NSTableHeaderView {
-    public override var frame: NSRect {
-        get {
-            return super.frame
-        }
-        set {
-            var newFrame = newValue
-            newFrame.size.height = BAXCTheme.Metrics.headerHeight
-            super.frame = newFrame
-        }
+    public override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(NSSize.init(width: newSize.width, height: BAXCTheme.Metrics.headerHeight))
     }
 }
 

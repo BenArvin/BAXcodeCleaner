@@ -102,10 +102,11 @@ extension BAXCTableViewDataSource {
                                         Date().timeIntervalSince(startTime),
                                         strongSelf.numberOfKinds(),
                                         String.init(fromSize: strongSelf.size().0)))
+            // 先让界面刷新到最新数据，再通知扫描结束，避免 loading 消失后还闪一下旧内容或空页面
+            strongSelf._callDelegateDatasChangedFunc()
             if completion != nil {
                 completion!()
             }
-            strongSelf._callDelegateDatasChangedFunc()
         }
     }
     
