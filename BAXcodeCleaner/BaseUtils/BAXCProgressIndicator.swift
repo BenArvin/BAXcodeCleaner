@@ -33,6 +33,13 @@ public class BAXCProgressIndicator: NSView {
         return result
     }()
     
+    /// 是否隐藏半透明遮罩，只保留转圈和文字。
+    public var isMaskHidden: Bool = false {
+        didSet {
+            self._bgView.alphaValue = self.isMaskHidden ? 0 : 1
+        }
+    }
+    
     private var _message: String? = nil
     public var message: String? {
         set {

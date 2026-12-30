@@ -324,24 +324,17 @@ extension BAXCManualCleanVC {
                                                      y: self._tableContainerView.frame.midY - 10,
                                                      width: self._tableContainerView.frame.width,
                                                      height: 20)
-        // 必须先定好容器宽度再让列自适应，下面的工具栏要按最终列宽对齐
+        // 必须先定好容器宽度再让列自适应
         self._tableView.sizeLastColumnToFit()
         
         // 顶部工具栏：刷新 + 容量汇总 +（右侧）全选。
-        // 宽度取外层表格那一列的实宽而不是 view 宽度：列宽会被滚动条预留等因素收窄，
-        // 按 bounds 算会让全选框比分组卡片里的 checkbox 列右出十几个点。
-        // 工具栏必须和分组卡片严格同宽同起点。表格的行 cell 并不是从容器左边缘开始的
-        // （NSTableView 会自己留一点内缩），所以直接问表格要第 0 行的实际矩形。
-        var topBarX: CGFloat = margin
-        var topBarWidth: CGFloat = self._tableContainerView.frame.width
-        if self._tableView.numberOfRows > 0 {
-            let cellRect: CGRect = self._tableView.convert(self._tableView.frameOfCell(atColumn: 0, row: 0), to: self.view)
-            topBarX = cellRect.minX
-            topBarWidth = cellRect.width
-        }
+        // 固定按表格容器定位，不要去取第 0 行的矩形：那个矩形左右各有 6pt 内缩，
+        // 而且只有列表有内容时才取得到，窗口缩放前后会得到两种结果，全选框就和分组里的 checkbox 错开了。
+        let topBarX: CGFloat = self._tableContainerView.frame.minX
+        let topBarWidth: CGFloat = self._tableContainerView.frame.width
         self._topBar.frame = CGRect.init(x: topBarX, y: self._topSeparator.frame.minY, width: topBarWidth, height: barHeight)
         self._refreshBtn.frame = CGRect.init(x: 0, y: floor((barHeight - controlHeight) / 2), width: controlHeight, height: controlHeight)
-        // 分组卡片有 1px 描边，它的 checkbox 列从 cellWidth - 1 - 30 开始，这里保持一致
+        // 和分组卡片里的 checkbox 列对齐：扣掉卡片的 1px 描边和 checkbox 列宽，再在列内居中
         self._selAllCheckBox.frame = CGRect.init(x: topBarWidth - 1 - checkBoxColumnWidth + floor((checkBoxColumnWidth - checkBoxSize) / 2),
                                                  y: floor((barHeight - checkBoxSize) / 2),
                                                  width: checkBoxSize,
@@ -446,7 +439,20 @@ extension BAXCManualCleanVC {
 
 // MARK - private methods
 extension BAXCManualCleanVC {
+    /// 页面上除 loading 以外的内容。空状态提示有自己的显示条件，不在这里控制。
+    private func _setContentHidden(_ hidden: Bool) {
+        for item in [self._topBar, self._topSeparator, self._tableContainerView, self._bottomSeparator, self._cleanBtn] as [NSView] {
+            item.isHidden = hidden
+        }
+    }
+    
     private func _refresh() {
+        // 还没有内容时（首次进入，或上次什么都没扫到）页面留白，只显示 loading；
+        // 已经有内容时保留在半透明遮罩下面。
+        let hasContent: Bool = self._dataSource.numberOfKinds() > 0
+        self._scanFinished = false
+        self._setContentHidden(hasContent == false)
+        self._loadingView.isMaskHidden = hasContent == false
         self._loadingView.show()
         self._loadingView.message = "Searching..."
         self._emptyTipsTextField.isHidden = true
@@ -463,7 +469,10 @@ extension BAXCManualCleanVC {
                         return
                     }
                     strongSelf3._scanFinished = true
+                    strongSelf3._setContentHidden(false)
+                    strongSelf3._emptyTipsTextField.isHidden = strongSelf3._dataSource.numberOfKinds() > 0
                     strongSelf3._loadingView.hide()
+                    strongSelf3._loadingView.isMaskHidden = false
                 }
             }
         }

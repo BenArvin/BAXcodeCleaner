@@ -51,8 +51,7 @@ public class BAXCTitleCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        let padding: CGFloat = BAXCTheme.Metrics.cellPadding
-        self._titleTextField.frame = CGRect.init(x: padding, y: 0, width: max(self.bounds.width - padding * 2, 0), height: self.bounds.height)
+        self._titleTextField.frame = self.centeredFrame(for: self._titleTextField)
     }
     
     public override func viewDidChangeEffectiveAppearance() {

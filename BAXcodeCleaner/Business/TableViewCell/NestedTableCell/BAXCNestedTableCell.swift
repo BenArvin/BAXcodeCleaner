@@ -38,6 +38,9 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
     /// 两者不一致的话左边缘就对不齐。
     public static let checkBoxSize: CGFloat = 16
     
+    /// size 列（最后一个内容列）的默认宽度下限，保证 "1023.9MB" 这种长度能完整显示。
+    public static let minDefaultSizeColumnWidth: CGFloat = 80
+    
     public var dataSource: BAXCTableViewSubDataSource? = nil
     public var delegate: BAXCNestedTableCellDelegate?
     
@@ -48,11 +51,15 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.delegate = self
         result.dataSource = self
         result.menu = self._tableViewMenu
+        // 系统默认会在拖宽某一列时压缩最后一列，size 列会被挤到只剩最小宽度、内容显示不全。
+        // 关掉之后列宽由 `_applyColumnWidths` 统一管理。
+        result.columnAutoresizingStyle = .noColumnAutoresizing
         // VSCode 的列表只有一条极淡的横向分隔，没有竖向网格线
         result.gridStyleMask = [NSTableView.GridLineStyle.solidHorizontalGridLineMask]
         result.gridColor = BAXCTheme.gridLine
         result.intercellSpacing = NSSize.init(width: 0, height: 1)
         result.headerView = BAXCTableHeaderView.init()
+        result.disallowAutoScroll = true
         if #available(OSX 11.0, *) {
             result.style = .fullWidth
         }
@@ -79,6 +86,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.gridColor = BAXCTheme.gridLine
         result.intercellSpacing = NSSize.init(width: 0, height: 1)
         result.headerView = BAXCTableHeaderView.init()
+        result.disallowAutoScroll = true
         if #available(OSX 11.0, *) {
             result.style = .fullWidth
         }
@@ -92,6 +100,8 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
     private weak var _columnsOwner: BAXCTableViewSubDataSource? = nil
     /// 两张表互相同步选中态时用于防止回环。
     private var _syncingSelection: Bool = false
+    /// 代码正在设置列宽，用于和用户拖动列宽区分开。
+    private var _applyingColumnWidths: Bool = false
     
     private lazy var _tableContainerView: BAScrollView = {
         let result: BAScrollView = BAScrollView.init()
@@ -105,6 +115,8 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.scrollerStyle = NSScroller.Style.overlay
         result.enableXScroll = true
         result.enableYScroll = false
+        // 卡片高度正好装下所有行，横向滑动时也不要带出纵向回弹
+        result.verticalScrollElasticity = NSScrollView.Elasticity.none
         return result
     }()
     
@@ -117,6 +129,8 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.autohidesScrollers = true
         result.enableXScroll = false
         result.enableYScroll = false
+        // 卡片高度正好装下所有行，横向滑动时也不要带出纵向回弹
+        result.verticalScrollElasticity = NSScrollView.Elasticity.none
         return result
     }()
     
@@ -164,12 +178,39 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         return result
     }()
     
-    /// 说明按钮。系统 helpButton 是一个有立体感的圆形蓝按钮，和扁平风格冲突，
-    /// 这里换成一个只有文字的无边框「?」，hover 时才显出底色。
+    /// 说明按钮。用带圆圈的问号图标（SF Symbols），比裸的「?」更容易看出是答疑入口；
+    /// 保持 ghost 样式，平时无底色、hover 才浮出浅灰底。
     private lazy var _tipsBtn: BAXCButton = {
-        let result: BAXCButton = BAXCButton.init(text: "?", style: BAXCButton.Style.ghost, target: self, action: #selector(onTipsBtnSelected(_:)))
+        var icon: NSImage? = nil
+        if #available(OSX 11.0, *) {
+            icon = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: "Help")
+            icon = icon?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular))
+        } else {
+            icon = self._makeCircleHelpImage()
+        }
+        icon?.isTemplate = true
+        let result: BAXCButton = BAXCButton(icon: icon, target: self, action: #selector(onTipsBtnSelected(_:)))
+        result.toolTip = "Help"
         return result
     }()
+    
+    /// 10.15 没有 SF Symbols，自绘一个圆圈问号作为兜底。
+    private func _makeCircleHelpImage() -> NSImage {
+        let size: CGFloat = 16
+        let image = NSImage(size: NSSize.init(width: size, height: size), flipped: true) { rect in
+            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1.2, dy: 1.2))
+            circle.lineWidth = 1.3
+            NSColor.black.setStroke()
+            circle.stroke()
+            let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+                                                        NSAttributedString.Key.foregroundColor: NSColor.black]
+            let text = "?" as NSString
+            let ts = text.size(withAttributes: attrs)
+            text.draw(in: NSRect.init(x: (size - ts.width) / 2, y: (size - ts.height) / 2, width: ts.width, height: ts.height), withAttributes: attrs)
+            return true
+        }
+        return image
+    }
     
     private lazy var _selAllCheckBox: BAXCTPCheckBox = {
         let result: BAXCTPCheckBox = BAXCTPCheckBox.init(target: self, action: #selector(_onSelAllCheckBoxSelected(_:)))
@@ -279,7 +320,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         self._titleTextField.frame = CGRect.init(x: 0, y: floor((topBarHeight - titleHeight) / 2), width: titleWidth, height: titleHeight)
         let sizeHeight: CGFloat = ceil(sizeStrSize.height) + 2
         self._sizeTextField.frame = CGRect.init(x: self._titleTextField.frame.maxX + 8, y: floor((topBarHeight - sizeHeight) / 2), width: ceil(sizeStrSize.width) + 2, height: sizeHeight)
-        self._tipsBtn.frame = CGRect.init(x: self._sizeTextField.frame.maxX + 4, y: floor((topBarHeight - 18) / 2), width: 18, height: 18)
+        self._tipsBtn.frame = CGRect.init(x: self._sizeTextField.frame.maxX + 5, y: floor((topBarHeight - 20) / 2), width: 20, height: 20)
         self._layoutSelAllCheckBox(topBarHeight: topBarHeight, checkBoxWidth: checkBoxWidth)
         
         let columnCount: Int = dataSource.numberOfColumns()
@@ -287,6 +328,7 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         // 表格实际宽度远超可视区，一打开就带着横向滚动条 —— 这正是 checkbox 被挤出视野的放大器。
         // 列结构只跟 data source 有关，已经建好就不要重建。
         if self._columnsOwner === dataSource && self._columns.count + self._checkBoxColumns.count == columnCount {
+            self._applyColumnWidths()
             self._tableView.reloadData()
             self._checkBoxTableView.reloadData()
             return
@@ -312,22 +354,11 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
             }
             item.minWidth = dataSource.minWidthFor(column: column)
             item.maxWidth = dataSource.maxWidthFor(column: column)
-            if dataSource.columnEverSetted == false {
-                // 各 data source 都按 `totalWidth - checkBoxColumnWidth` 分内容列，
-                // 这里补回 checkbox 宽度，算出来的内容列总和才正好等于内容区实宽。
-                // 再留 1pt：各列是按比例切分的，浮点累加可能比容器宽出零点几个点，
-                // 那样就会凭空多出一条横向滚动条。
-                let width = dataSource.defaultWidthFor(column: column, totalWidth: contentWidth + checkBoxWidth - 1)
-                item.width = width
-                dataSource.update(width: width, for: column)
-            } else {
-                item.width = dataSource.widthFor(column: column)
-            }
             item.headerCell.title = dataSource.titleFor(column: column)
             self._columns.append(item)
             self._tableView.addTableColumn(item)
         }
-        dataSource.columnEverSetted = true
+        self._applyColumnWidths()
         self._tableView.reloadData()
         self._checkBoxTableView.reloadData()
         // 列刚建好，这时才能问到真实的列矩形，重新摆一次全选框
@@ -349,6 +380,87 @@ extension BAXCNestedTableCell {
             originX = self._checkBoxTableView.convert(columnRect, to: self).minX + floor((columnRect.width - size) / 2)
         }
         self._selAllCheckBox.frame = CGRect.init(x: originX, y: floor((topBarHeight - size) / 2), width: size, height: size)
+    }
+}
+
+// MARK: - 内容列宽度
+extension BAXCNestedTableCell {
+    /// 设置内容列的宽度。
+    ///
+    /// 用户没拖过列宽时，按 data source 的默认比例铺满内容区，窗口缩放后重新计算；
+    /// 拖过之后（`columnEverSetted`）使用保存下来的宽度，超出部分靠横向滚动查看。
+    private func _applyColumnWidths() {
+        guard let dataSource = self.dataSource, self._columns.isEmpty == false else {
+            return
+        }
+        self._applyingColumnWidths = true
+        defer {
+            self._applyingColumnWidths = false
+        }
+        let count: Int = self._columns.count
+        if dataSource.columnEverSetted == true {
+            for index in 0..<count {
+                self._columns[index].width = dataSource.widthFor(column: index)
+            }
+        } else {
+            let available: CGFloat = self._availableColumnsWidth()
+            var widths: [CGFloat] = (0..<count).map { dataSource.defaultWidthFor(column: $0, totalWidth: available + BAXCNestedTableCell.checkBoxColumnWidth) }
+            widths[count - 1] = max(widths[count - 1], BAXCNestedTableCell.minDefaultSizeColumnWidth)
+            // 差额由最宽的一列（path）吸收，正好铺满、不会凭空多出横向滚动条
+            let widest: Int = widths.indices.max(by: { widths[$0] < widths[$1] }) ?? 0
+            widths[widest] += available - widths.reduce(0, +)
+            for index in 0..<count {
+                self._columns[index].width = floor(max(widths[index], self._columns[index].minWidth))
+            }
+        }
+        self._fillWithLastColumn()
+    }
+    
+    /// 内容列总宽不足时，用最后一列补满右侧空白；足够时恢复它本来的宽度。
+    private func _fillWithLastColumn() {
+        guard let dataSource = self.dataSource, let last = self._columns.last else {
+            return
+        }
+        let others: CGFloat = self._columns.dropLast().reduce(0) { $0 + $1.width }
+        let natural: CGFloat = dataSource.columnEverSetted ? dataSource.widthFor(column: self._columns.count - 1) : last.width
+        last.width = max(natural, floor(self._availableColumnsWidth() - others))
+    }
+    
+    /// 内容区里真正能分给各列的宽度，要扣掉表格样式自带的左右内缩。
+    private func _availableColumnsWidth() -> CGFloat {
+        let columnsWidth: CGFloat = self._columns.reduce(0) { $0 + $1.width }
+        let inset: CGFloat = max(ceil(self._tableView.rect(ofColumn: self._columns.count - 1).maxX - columnsWidth), 0)
+        return max(self._tableContainerView.frame.width - inset, 0)
+    }
+    
+    /// 用户拖动列宽。把宽度记到 data source 上，列表刷新重建 cell 后才不会丢。
+    public func tableViewColumnDidResize(_ notification: Notification) {
+        guard self._applyingColumnWidths == false,
+              let dataSource = self.dataSource,
+              notification.object as? NSTableView === self._tableView,
+              let column = notification.userInfo?["NSTableColumn"] as? NSTableColumn,
+              let resized = self._columns.firstIndex(of: column) else {
+            return
+        }
+        // 拖动其他列时，自动补宽的最后一列也会补发一次通知，那不是用户设置的宽度，不能保存。
+        let dragging: Int = self._tableView.headerView?.resizedColumn ?? -1
+        if dragging >= 0 && dragging < self._tableView.numberOfColumns && self._tableView.tableColumns[dragging] !== column {
+            return
+        }
+        if dataSource.columnEverSetted == false {
+            for (index, item) in self._columns.enumerated() {
+                dataSource.update(width: item.width, for: index)
+            }
+            dataSource.columnEverSetted = true
+        }
+        dataSource.update(width: column.width, for: resized)
+        self._applyingColumnWidths = true
+        self._fillWithLastColumn()
+        self._applyingColumnWidths = false
+        if resized == self._columns.count - 1 {
+            // 最后一列拖得比剩余空间还窄时会被补回来，按实际显示的宽度保存
+            dataSource.update(width: column.width, for: resized)
+        }
     }
 }
 
@@ -415,9 +527,19 @@ extension BAXCNestedTableCell: NSTableViewDelegate {
         return BAXCTableRowView.init()
     }
     
+    /// 鼠标按下（以及按住拖动）时触发。`selectionDidChange` 要等松开鼠标才来，
+    /// 只监听它的话，另一张表的高亮会慢半拍。
+    public func tableViewSelectionIsChanging(_ notification: Notification) {
+        self._syncSelection(notification)
+    }
+    
+    public func tableViewSelectionDidChange(_ notification: Notification) {
+        self._syncSelection(notification)
+    }
+    
     /// 拆成两张表后选中态是各自独立的，这里互相同步一下，
     /// 否则点一行只有左半边高亮、右侧 checkbox 区看起来像是断开的。
-    public func tableViewSelectionDidChange(_ notification: Notification) {
+    private func _syncSelection(_ notification: Notification) {
         if self._syncingSelection == true {
             return
         }

@@ -54,8 +54,7 @@ public class BAXCFileSizeCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        let padding: CGFloat = BAXCTheme.Metrics.cellPadding
-        self._sizeTextField.frame = CGRect.init(x: padding, y: 0, width: max(self.bounds.width - padding * 2, 0), height: self.bounds.height)
+        self._sizeTextField.frame = self.centeredFrame(for: self._sizeTextField)
     }
     
     public override func viewDidChangeEffectiveAppearance() {
