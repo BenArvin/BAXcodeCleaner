@@ -16,6 +16,14 @@ class BAXCManualCleanVC: BAViewController {
         result.dataSource = self
         result.headerView = nil
         result.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        result.backgroundColor = NSColor.clear
+        // 分组之间的留白由卡片自己的 cardBottomSpacing 负责，表格不要再加一层
+        result.intercellSpacing = NSSize.init(width: 0, height: 0)
+        if #available(OSX 11.0, *) {
+            // 默认的 .automatic 会让行左右各内缩 16pt，卡片因此比顶部工具栏窄 32pt，
+            // 全选框和分组里的 checkbox 列就对不上了。
+            result.style = .fullWidth
+        }
         return result
     }()
     
@@ -41,15 +49,26 @@ class BAXCManualCleanVC: BAViewController {
         return result
     }()
     
-    private lazy var _refreshBtn: NSButton = {
-        let result: NSButton = NSButton.init(title: "", target: self, action: #selector(_onRefreshBtnSelected(_:)))
-        result.bezelStyle = NSButton.BezelStyle.regularSquare
-        result.image = BAXCTheme.templateImage(named: "refresh-white")
-        if #available(OSX 10.14, *) {
-            result.contentTintColor = BAXCTheme.primaryText
-        }
-        result.imageScaling = NSImageScaling.scaleAxesIndependently
-        result.imagePosition = NSControl.ImagePosition.imageOnly
+    /// 工具栏与内容之间的分隔线。VSCode 的面板之间都是一条 1px 实线，
+    /// 没有它的话工具栏和表格会糊成一片。
+    private lazy var _topSeparator: NSView = {
+        let result: NSView = NSView.init()
+        result.wantsLayer = true
+        result.layer?.backgroundColor = BAXCTheme.border.cgColor
+        return result
+    }()
+    
+    /// 底部操作区上方的分隔线
+    private lazy var _bottomSeparator: NSView = {
+        let result: NSView = NSView.init()
+        result.wantsLayer = true
+        result.layer?.backgroundColor = BAXCTheme.border.cgColor
+        return result
+    }()
+    
+    private lazy var _refreshBtn: BAXCButton = {
+        let result: BAXCButton = BAXCButton.init(icon: BAXCTheme.templateImage(named: "refresh-white"), target: self, action: #selector(_onRefreshBtnSelected(_:)))
+        result.toolTip = "Scan again"
         return result
     }()
     
@@ -65,19 +84,36 @@ class BAXCManualCleanVC: BAViewController {
         result.isBordered = false
         result.backgroundColor = NSColor.clear
         result.textColor = BAXCTheme.secondaryText
-        result.alignment = NSTextAlignment.center
+        result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
-        result.lineBreakMode = NSLineBreakMode.byWordWrapping
-        result.font = NSFont.systemFont(ofSize: 16)
+        result.lineBreakMode = NSLineBreakMode.byTruncatingTail
+        result.font = BAXCTheme.bodyFont()
         return result
     }()
     
-    private lazy var _cleanBtn: NSButton = {
-        let result: NSButton = NSButton.init(title: "Clean", target: self, action: #selector(_onCleanBtnSelected(_:)))
-        result.bezelStyle = NSButton.BezelStyle.regularSquare
-        result.font = NSFont.systemFont(ofSize: 20)
+    private lazy var _cleanBtn: BAXCButton = {
+        let result: BAXCButton = BAXCButton.init(text: "Clean", style: BAXCButton.Style.primary, target: self, action: #selector(_onCleanBtnSelected(_:)))
         return result
     }()
+    
+    /// 所有分组都没有内容时的占位提示，避免只剩一片空白让人以为是卡住了。
+    private lazy var _emptyTipsTextField: NSTextField = {
+        let result: NSTextField = NSTextField.init()
+        result.isEditable = false
+        result.isBordered = false
+        result.isSelectable = false
+        result.backgroundColor = NSColor.clear
+        result.textColor = BAXCTheme.secondaryText
+        result.alignment = NSTextAlignment.center
+        result.maximumNumberOfLines = 0
+        result.lineBreakMode = NSLineBreakMode.byWordWrapping
+        result.font = BAXCTheme.bodyFont()
+        result.stringValue = "Nothing to clean. 🎉"
+        result.isHidden = true
+        return result
+    }()
+    
+    private var _scanFinished: Bool = false
     
     private lazy var _loadingView: BAXCProgressIndicator = {
         let result: BAXCProgressIndicator = BAXCProgressIndicator.init()
@@ -98,9 +134,9 @@ class BAXCManualCleanVC: BAViewController {
     public override func onEffectiveAppearanceChanged() {
         super.onEffectiveAppearanceChanged()
         self._sizeTextField.textColor = BAXCTheme.secondaryText
-        if #available(OSX 10.14, *) {
-            self._refreshBtn.contentTintColor = BAXCTheme.primaryText
-        }
+        self._emptyTipsTextField.textColor = BAXCTheme.secondaryText
+        self._topSeparator.layer?.backgroundColor = BAXCTheme.border.cgColor
+        self._bottomSeparator.layer?.backgroundColor = BAXCTheme.border.cgColor
     }
     
     override func viewWillAppear() {
@@ -110,7 +146,10 @@ class BAXCManualCleanVC: BAViewController {
             self._topBar.addSubview(self._refreshBtn)
             self._topBar.addSubview(self._selAllCheckBox)
             self._topBar.addSubview(self._sizeTextField)
+            self.view.addSubview(self._topSeparator)
+            self.view.addSubview(self._bottomSeparator)
             self.view.addSubview(self._tableContainerView)
+            self.view.addSubview(self._emptyTipsTextField)
             self.view.addSubview(self._cleanBtn)
             self.view.addSubview(self._loadingView)
             
@@ -133,7 +172,7 @@ class BAXCManualCleanVC: BAViewController {
 
 extension BAXCManualCleanVC: NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        return self._dataSource.dataSourceForkind(row).totalHeight()
+        return self._dataSource.dataSourceForkind(row)?.totalHeight() ?? 0
     }
     
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -147,6 +186,10 @@ extension BAXCManualCleanVC: NSTableViewDataSource {
     }
     
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        // 行号与可见分组列表之间可能有一帧的落差，取不到就不给 cell，避免下游强解包崩溃。
+        guard let subDS = self._dataSource.dataSourceForkind(row) else {
+            return nil
+        }
         let columnID: String = tableColumn!.identifier.rawValue
         var cell: NSTableCellView? = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier.init(columnID), owner: self) as? NSTableCellView
         if cell == nil {
@@ -155,8 +198,8 @@ extension BAXCManualCleanVC: NSTableViewDataSource {
             cell = cellTmp
         }
         let cellTmp: BAXCNestedTableCell = cell as! BAXCNestedTableCell
-        cellTmp.dataSource = self._dataSource.dataSourceForkind(row)
-        cellTmp.delegate = cellTmp.dataSource
+        cellTmp.dataSource = subDS
+        cellTmp.delegate = subDS
         return cell
     }
 }
@@ -164,7 +207,9 @@ extension BAXCManualCleanVC: NSTableViewDataSource {
 extension BAXCManualCleanVC: BAXCTableViewDataSourceProtocol {
     func onTipsBtnSelected(cell: NSTableCellView) {
         let row = self._tableView.row(for: cell)
-        let subDS = self._dataSource.dataSourceForkind(row)
+        guard let subDS = self._dataSource.dataSourceForkind(row) else {
+            return
+        }
         let title = subDS.title()
         let content = subDS.description()
         DispatchQueue.main.async{
@@ -195,6 +240,7 @@ extension BAXCManualCleanVC: BAXCTableViewDataSourceProtocol {
             newState = BAXCTPCheckBox.State.Uncheck
         }
         let (totalSize, selectedSize) = self._dataSource.size()
+        let isEmpty: Bool = self._dataSource.numberOfKinds() == 0
         DispatchQueue.main.async{[weak self] in
             guard let strongSelf = self else {
                 return
@@ -202,6 +248,7 @@ extension BAXCManualCleanVC: BAXCTableViewDataSourceProtocol {
             strongSelf._tableView.reloadData()
             strongSelf._selAllCheckBox.state = newState
             strongSelf._updateSizeTextField(total: totalSize, selected: selectedSize)
+            strongSelf._emptyTipsTextField.isHidden = !(strongSelf._scanFinished && isEmpty)
         }
     }
 
@@ -215,7 +262,9 @@ extension BAXCManualCleanVC: BAXCTableViewDataSourceProtocol {
     
     func onCopyMenuItemSelected(cell: NSTableCellView, innerRow: Int) {
         let row = self._tableView.row(for: cell)
-        let subDS = self._dataSource.dataSourceForkind(row)
+        guard let subDS = self._dataSource.dataSourceForkind(row) else {
+            return
+        }
         let content: String? = subDS.contentForCopy(at: innerRow)
         if content == nil {
             return
@@ -228,7 +277,9 @@ extension BAXCManualCleanVC: BAXCTableViewDataSourceProtocol {
     
     func onShowInFinderMenuItemSelected(cell: NSTableCellView, innerRow: Int) {
         let row = self._tableView.row(for: cell)
-        let subDS = self._dataSource.dataSourceForkind(row)
+        guard let subDS = self._dataSource.dataSourceForkind(row) else {
+            return
+        }
         let path: String? = subDS.pathForOpen(at: innerRow)
         if path == nil {
             return
@@ -244,24 +295,61 @@ extension BAXCManualCleanVC {
     private func _setElementsFrame() {
         self._loadingView.frame = self.view.bounds
         
-        let topMargin: CGFloat = 10
-        let bottomMargin: CGFloat = 10
-        let leftMargin: CGFloat = 15
-        let rightMargin: CGFloat = 15
+        let bounds: CGRect = self.view.bounds
+        let margin: CGFloat = BAXCTheme.Metrics.pageMargin
+        let barHeight: CGFloat = 36
+        let controlHeight: CGFloat = 26
+        let checkBoxSize: CGFloat = BAXCNestedTableCell.checkBoxSize
+        // 分组卡片的 checkbox 列贴在表格区右边缘，顶部的全选框要和它对齐
+        let checkBoxColumnWidth: CGFloat = BAXCNestedTableCell.checkBoxColumnWidth
         
-        let cleanBtnWidth: CGFloat = 100
-        let cleanBtnHeight: CGFloat = floor(cleanBtnWidth * 0.618)
+        // 底部操作区：Clean 右对齐，和系统对话框的主按钮位置一致
+        let cleanBtnWidth: CGFloat = 96
+        let cleanBtnHeight: CGFloat = 28
+        let bottomBarHeight: CGFloat = barHeight + 8
+        self._cleanBtn.frame = CGRect.init(x: bounds.width - margin - cleanBtnWidth,
+                                           y: floor((bottomBarHeight - cleanBtnHeight) / 2),
+                                           width: cleanBtnWidth,
+                                           height: cleanBtnHeight)
+        self._bottomSeparator.frame = CGRect.init(x: 0, y: bottomBarHeight, width: bounds.width, height: 1)
+        self._topSeparator.frame = CGRect.init(x: 0, y: bounds.height - barHeight, width: bounds.width, height: 1)
         
-        self._cleanBtn.frame = CGRect.init(x: floor((self.view.bounds.width - cleanBtnWidth) / 2), y: topMargin, width: cleanBtnWidth, height: cleanBtnHeight)
-        
-        self._topBar.frame = CGRect.init(x: leftMargin, y: self.view.bounds.height - bottomMargin - 30, width: self.view.bounds.width - leftMargin - rightMargin, height: 30)
-        
-        self._tableContainerView.frame = CGRect.init(x: leftMargin, y: self._cleanBtn.frame.maxY + 10, width: self.view.bounds.width - leftMargin - rightMargin, height: self._topBar.frame.minY - self._cleanBtn.frame.maxY - 10 - 5)
-        
-        self._refreshBtn.frame = CGRect.init(x: 0, y: 0, width: 30, height: 30)
-        self._selAllCheckBox.frame = CGRect.init(x: self._topBar.bounds.width - 16 - 10, y: 4, width: 16, height: 16)
-        self._sizeTextField.frame = CGRect.init(x: self._refreshBtn.frame.maxX + 15, y: 3, width: self._selAllCheckBox.frame.minX - self._refreshBtn.frame.maxX - 30, height: 18)
+        // 中间内容区。分组卡片自己带描边，这里不再额外留左右内缩以外的东西。
+        let tableY: CGFloat = self._bottomSeparator.frame.maxY + margin
+        self._tableContainerView.frame = CGRect.init(x: margin,
+                                                      y: tableY,
+                                                      width: max(bounds.width - margin * 2, 0),
+                                                      height: max(self._topSeparator.frame.minY - margin - tableY, 0))
+        self._emptyTipsTextField.frame = CGRect.init(x: self._tableContainerView.frame.minX,
+                                                     y: self._tableContainerView.frame.midY - 10,
+                                                     width: self._tableContainerView.frame.width,
+                                                     height: 20)
+        // 必须先定好容器宽度再让列自适应，下面的工具栏要按最终列宽对齐
         self._tableView.sizeLastColumnToFit()
+        
+        // 顶部工具栏：刷新 + 容量汇总 +（右侧）全选。
+        // 宽度取外层表格那一列的实宽而不是 view 宽度：列宽会被滚动条预留等因素收窄，
+        // 按 bounds 算会让全选框比分组卡片里的 checkbox 列右出十几个点。
+        // 工具栏必须和分组卡片严格同宽同起点。表格的行 cell 并不是从容器左边缘开始的
+        // （NSTableView 会自己留一点内缩），所以直接问表格要第 0 行的实际矩形。
+        var topBarX: CGFloat = margin
+        var topBarWidth: CGFloat = self._tableContainerView.frame.width
+        if self._tableView.numberOfRows > 0 {
+            let cellRect: CGRect = self._tableView.convert(self._tableView.frameOfCell(atColumn: 0, row: 0), to: self.view)
+            topBarX = cellRect.minX
+            topBarWidth = cellRect.width
+        }
+        self._topBar.frame = CGRect.init(x: topBarX, y: self._topSeparator.frame.minY, width: topBarWidth, height: barHeight)
+        self._refreshBtn.frame = CGRect.init(x: 0, y: floor((barHeight - controlHeight) / 2), width: controlHeight, height: controlHeight)
+        // 分组卡片有 1px 描边，它的 checkbox 列从 cellWidth - 1 - 30 开始，这里保持一致
+        self._selAllCheckBox.frame = CGRect.init(x: topBarWidth - 1 - checkBoxColumnWidth + floor((checkBoxColumnWidth - checkBoxSize) / 2),
+                                                 y: floor((barHeight - checkBoxSize) / 2),
+                                                 width: checkBoxSize,
+                                                 height: checkBoxSize)
+        self._sizeTextField.frame = CGRect.init(x: self._refreshBtn.frame.maxX + 8,
+                                                y: floor((barHeight - 18) / 2),
+                                                width: max(self._selAllCheckBox.frame.minX - self._refreshBtn.frame.maxX - 16, 0),
+                                                height: 18)
     }
 }
 
@@ -361,6 +449,7 @@ extension BAXCManualCleanVC {
     private func _refresh() {
         self._loadingView.show()
         self._loadingView.message = "Searching..."
+        self._emptyTipsTextField.isHidden = true
         DispatchQueue.global().async{[weak self] in
             guard let strongSelf = self else {
                 return
@@ -373,6 +462,7 @@ extension BAXCManualCleanVC {
                     guard let strongSelf3 = strongSelf2 else {
                         return
                     }
+                    strongSelf3._scanFinished = true
                     strongSelf3._loadingView.hide()
                 }
             }
@@ -398,7 +488,12 @@ extension BAXCManualCleanVC {
             alert.alertStyle = NSAlert.Style.critical
             alert.messageText = "Clean finished!"
             alert.addButton(withTitle: "Done 👍")
-            alert.informativeText = String.init(format: "%@ cleaned successfully. 🎉", String.init(fromSize: cleanedSize))
+            // 部分类型(如并行测试模拟器)不统计体积，此时不展示具体数值
+            if cleanedSize > 0 {
+                alert.informativeText = String.init(format: "%@ cleaned successfully. 🎉", String.init(fromSize: cleanedSize))
+            } else {
+                alert.informativeText = "Selected items cleaned successfully. 🎉"
+            }
             alert.addButton(withTitle: "Scan again")
             let res: NSApplication.ModalResponse = alert.runModal()
             if res == NSApplication.ModalResponse.alertFirstButtonReturn {

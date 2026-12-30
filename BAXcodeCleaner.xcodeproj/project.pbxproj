@@ -18,6 +18,7 @@
 		E412D82C25C93A01009ADF0F /* Date+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = E412D82B25C93A01009ADF0F /* Date+Extension.swift */; };
 		E412D83425C93F56009ADF0F /* BADarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E412D83325C93F56009ADF0F /* BADarkView.swift */; };
 		E4BAXC15THEME0001 /* BAXCTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BAXC15THEME0002 /* BAXCTheme.swift */; };
+		E4BAXC15BUTTON001 /* BAXCButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BAXC15BUTTON002 /* BAXCButton.swift */; };
 		E4349DFB2584663B00BC7203 /* BAXCTableViewDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4349DFA2584663B00BC7203 /* BAXCTableViewDataSource.swift */; };
 		E4349E0A258468A900BC7203 /* BAXCDerivedDataSubDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4349E02258468A800BC7203 /* BAXCDerivedDataSubDataSource.swift */; };
 		E4349E0C258468A900BC7203 /* BAXCDeviceSupportSubDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4349E04258468A800BC7203 /* BAXCDeviceSupportSubDataSource.swift */; };
@@ -40,6 +41,7 @@
 		E493A96923B3057000F8FE78 /* BAXcodeCleanerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E493A96823B3057000F8FE78 /* BAXcodeCleanerUITests.swift */; };
 		E497EE2723B7365300D9212E /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497EE2623B7365300D9212E /* main.swift */; };
 		E497EE2F23B74F7900D9212E /* BAXCFileUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497EE2E23B74F7900D9212E /* BAXCFileUtil.swift */; };
+		BAXCLOGGBLD0000000001 /* BAXCLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAXCLOGGREF0000000001 /* BAXCLogger.swift */; };
 		E4BAXC5HE11000000000001 /* BAXCShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BAXC5HE11000000000002 /* BAXCShell.swift */; };
 		E497EE3123B74FEF00D9212E /* BAXCDerivedDataTrashManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497EE3023B74FEF00D9212E /* BAXCDerivedDataTrashManager.swift */; };
 		E497EE3523B7523F00D9212E /* BAXCXcodePathManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E497EE3423B7523F00D9212E /* BAXCXcodePathManager.swift */; };
@@ -95,6 +97,7 @@
 		E412D82B25C93A01009ADF0F /* Date+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Date+Extension.swift"; sourceTree = "<group>"; };
 		E412D83325C93F56009ADF0F /* BADarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BADarkView.swift; sourceTree = "<group>"; };
 		E4BAXC15THEME0002 /* BAXCTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCTheme.swift; sourceTree = "<group>"; };
+		E4BAXC15BUTTON002 /* BAXCButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCButton.swift; sourceTree = "<group>"; };
 		E4349DFA2584663B00BC7203 /* BAXCTableViewDataSource.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BAXCTableViewDataSource.swift; sourceTree = "<group>"; };
 		E4349E02258468A800BC7203 /* BAXCDerivedDataSubDataSource.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BAXCDerivedDataSubDataSource.swift; sourceTree = "<group>"; };
 		E4349E04258468A800BC7203 /* BAXCDeviceSupportSubDataSource.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BAXCDeviceSupportSubDataSource.swift; sourceTree = "<group>"; };
@@ -124,6 +127,7 @@
 		E493A96A23B3057000F8FE78 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E497EE2623B7365300D9212E /* main.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		E497EE2E23B74F7900D9212E /* BAXCFileUtil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCFileUtil.swift; sourceTree = "<group>"; };
+		BAXCLOGGREF0000000001 /* BAXCLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCLogger.swift; sourceTree = "<group>"; };
 		E4BAXC5HE11000000000002 /* BAXCShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCShell.swift; sourceTree = "<group>"; };
 		E497EE3023B74FEF00D9212E /* BAXCDerivedDataTrashManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BAXCDerivedDataTrashManager.swift; sourceTree = "<group>"; };
 		E497EE3423B7523F00D9212E /* BAXCXcodePathManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BAXCXcodePathManager.swift; sourceTree = "<group>"; };
@@ -286,6 +290,7 @@
 				E497EE3623B75E2C00D9212E /* Extensions */,
 				E497EE2E23B74F7900D9212E /* BAXCFileUtil.swift */,
 				E4BAXC5HE11000000000002 /* BAXCShell.swift */,
+				BAXCLOGGREF0000000001 /* BAXCLogger.swift */,
 				E4BEC9E523B9A4B000C785A5 /* BAXCPlistAnalyzer.swift */,
 				E4BECA1523BA027400C785A5 /* BAXCProgressIndicator.swift */,
 				E4EFF0D123CDBE3100291D81 /* BAXCAutoDismissAlert.swift */,
@@ -295,6 +300,7 @@
 				E4EFF0C523CC73A400291D81 /* BANavigationController.swift */,
 				E412D83325C93F56009ADF0F /* BADarkView.swift */,
 				E4BAXC15THEME0002 /* BAXCTheme.swift */,
+				E4BAXC15BUTTON002 /* BAXCButton.swift */,
 				E408B84025834FFA00AB84CD /* BAScrollView.swift */,
 				E4EFF0DB23CF390000291D81 /* BAUpdateManager */,
 				E4EFF0D523CEF78A00291D81 /* BABugReporter */,
@@ -482,6 +488,7 @@
 				E4110F2323BC399A00C56137 /* Bundle+Extension.swift in Sources */,
 				E412D83425C93F56009ADF0F /* BADarkView.swift in Sources */,
 				E4BAXC15THEME0001 /* BAXCTheme.swift in Sources */,
+				E4BAXC15BUTTON001 /* BAXCButton.swift in Sources */,
 				E4B2DF372583189200A63C93 /* BAXCXcodeInnerPlatformsTrashManager.swift in Sources */,
 				E4FE080725831C93004A6620 /* BAXCNestedTableCell.swift in Sources */,
 				E4110F3123BC7A5F00C56137 /* BAXCSimulatorTrashManager.swift in Sources */,
@@ -502,6 +509,7 @@
 				E4110F2723BC44E900C56137 /* BAXCTableViewCell.swift in Sources */,
 				E497EE2F23B74F7900D9212E /* BAXCFileUtil.swift in Sources */,
 				E4BAXC5HE11000000000001 /* BAXCShell.swift in Sources */,
+				BAXCLOGGBLD0000000001 /* BAXCLogger.swift in Sources */,
 				E4EFF0D023CDB1B300291D81 /* BAXCTrashDataManager.swift in Sources */,
 				E4349E0F258468A900BC7203 /* BAXCArchivesSubDataSource.swift in Sources */,
 				E493A94B23B3056E00F8FE78 /* AppDelegate.swift in Sources */,
@@ -697,7 +705,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.BenArvin.BAXcodeCleaner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -719,7 +727,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.BenArvin.BAXcodeCleaner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

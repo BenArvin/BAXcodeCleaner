@@ -23,7 +23,9 @@ public class BAXCTPCheckBox: NSView {
         result.imagePosition = NSControl.ImagePosition.imageOnly
         (result.cell as! NSButtonCell).isBordered = false
         result.wantsLayer = true
-        result.layer!.cornerRadius = 4
+        // VSCode 的 checkbox 是近乎方正的小方块，不用大圆角
+        result.layer!.cornerRadius = BAXCTheme.Metrics.buttonCornerRadius
+        result.focusRingType = NSFocusRingType.none
         return result
     }()
     
@@ -63,22 +65,30 @@ public class BAXCTPCheckBox: NSView {
         case State.Check:
             self._btn.image = BAXCTheme.templateImage(named: "check-white")
             if #available(OSX 10.14, *) {
-                self._btn.contentTintColor = NSColor.white
+                self._btn.contentTintColor = BAXCTheme.accentText
             }
-            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxOn
+            self._applyBox(background: BAXCTheme.checkBoxOn, border: NSColor.clear)
             break
         case State.Part:
             self._btn.image = BAXCTheme.templateImage(named: "minus-white")
             if #available(OSX 10.14, *) {
-                self._btn.contentTintColor = NSColor.white
+                self._btn.contentTintColor = BAXCTheme.accentText
             }
-            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxPart
+            self._applyBox(background: BAXCTheme.checkBoxPart, border: NSColor.clear)
             break
         default:
             self._btn.image = nil
-            (self._btn.cell as! NSButtonCell).backgroundColor = BAXCTheme.checkBoxOff
+            // 未选中时用白底加描边，而不是一块灰色实心块
+            self._applyBox(background: BAXCTheme.checkBoxOff, border: BAXCTheme.controlBorder)
             break
         }
+    }
+    
+    private func _applyBox(background: NSColor, border: NSColor) {
+        (self._btn.cell as! NSButtonCell).backgroundColor = background
+        self._btn.layer?.backgroundColor = background.cgColor
+        self._btn.layer?.borderColor = border.cgColor
+        self._btn.layer?.borderWidth = border == NSColor.clear ? 0 : 1
     }
     
     public override func viewDidChangeEffectiveAppearance() {

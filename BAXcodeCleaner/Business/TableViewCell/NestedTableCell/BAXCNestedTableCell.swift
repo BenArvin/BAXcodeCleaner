@@ -8,28 +8,35 @@
 
 import Cocoa
 
-fileprivate class BAXCNestedTableHeaderCell: NSTableHeaderCell {
-    override var font: NSFont? {
-        get {
-            return super.font
-        }
-        set {
-            super.font = NSFont.systemFont(ofSize: 16)
-        }
-    }
-    
-    override var textColor: NSColor? {
-        get {
-            return super.textColor
-        }
-        set {
-            super.textColor = BAXCTheme.secondaryText
-        }
-    }
-}
-
+/// 分组表格。
+///
+/// 这里的难点是「最后一列的 checkbox 必须常驻可见」：NSTableView 没有冻结列的能力，
+/// 只要内容列被拖宽，整张表就会产生横向滚动，checkbox 会被推出可视区。
+/// 所以把 checkbox 单独拆成一张贴着右边缘、位于横向滚动容器之外的表格，
+/// 内容列的滚动不会影响到它。两张表共用同一个 data source，行高一致，因此行始终对齐；
+/// 分组内部本身不做纵向滚动(高度就是全部行的高度)，所以不需要做滚动位置同步。
 public class BAXCNestedTableCell: BAXCTableViewCell {
     public static let identifier: String = "BAXCNestedTableCell"
+    
+    /// checkbox 列宽，同时也是右侧固定区域的宽度。
+    /// sub data source 的 defaultWidthFor(column:totalWidth:) 都按 `totalWidth - 30` 分配内容列，
+    /// 保持一致才能让内容列初始状态刚好铺满、不产生多余的横向滚动。
+    public static let checkBoxColumnWidth: CGFloat = 30
+    
+    /// 分组标题栏高度。原来是 70，配 24pt 粗体标题，整页只能放下两三个分组；
+    /// VSCode 的分组标题是小号 semibold，36 已经够用。
+    public static let topBarHeight: CGFloat = 36
+    
+    /// 表头高度，取自 `BAXCTableHeaderView` 钉死的值。
+    /// 二者必须一致，否则 `totalHeight()` 算出来的高度和实际渲染对不上，最后一行会被裁掉。
+    public static let headerHeight: CGFloat = BAXCTheme.Metrics.headerHeight
+    
+    /// 卡片底部留白，让相邻两个分组之间有呼吸感。
+    public static let cardBottomSpacing: CGFloat = 12
+    
+    /// checkbox 边长。行内的 `BAXCCheckBoxCell` 用的也是这个值，
+    /// 两者不一致的话左边缘就对不齐。
+    public static let checkBoxSize: CGFloat = 16
     
     public var dataSource: BAXCTableViewSubDataSource? = nil
     public var delegate: BAXCNestedTableCellDelegate?
@@ -41,8 +48,11 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.delegate = self
         result.dataSource = self
         result.menu = self._tableViewMenu
-        result.gridStyleMask = [NSTableView.GridLineStyle.solidHorizontalGridLineMask, NSTableView.GridLineStyle.solidVerticalGridLineMask]
+        // VSCode 的列表只有一条极淡的横向分隔，没有竖向网格线
+        result.gridStyleMask = [NSTableView.GridLineStyle.solidHorizontalGridLineMask]
+        result.gridColor = BAXCTheme.gridLine
         result.intercellSpacing = NSSize.init(width: 0, height: 1)
+        result.headerView = BAXCTableHeaderView.init()
         if #available(OSX 11.0, *) {
             result.style = .fullWidth
         }
@@ -56,22 +66,75 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         return result
     }()
     
+    /// 固定在右侧、不参与横向滚动的 checkbox 表格。
+    private lazy var _checkBoxTableView: BAXCTableView = {
+        let result: BAXCTableView = BAXCTableView.init()
+        result.enableKeyEvent = false
+        result.backgroundColor = BAXCTheme.nestedTableBackground
+        result.delegate = self
+        result.dataSource = self
+        result.menu = self._tableViewMenu
+        // VSCode 的列表只有一条极淡的横向分隔，没有竖向网格线
+        result.gridStyleMask = [NSTableView.GridLineStyle.solidHorizontalGridLineMask]
+        result.gridColor = BAXCTheme.gridLine
+        result.intercellSpacing = NSSize.init(width: 0, height: 1)
+        result.headerView = BAXCTableHeaderView.init()
+        if #available(OSX 11.0, *) {
+            result.style = .fullWidth
+        }
+        return result
+    }()
+    
     private var _columnsSetted: Bool = false
     private var _columns: [NSTableColumn] = []
+    private var _checkBoxColumns: [NSTableColumn] = []
+    /// 当前列结构是按哪个 data source 建的，用于判断复用后是否需要重建。
+    private weak var _columnsOwner: BAXCTableViewSubDataSource? = nil
+    /// 两张表互相同步选中态时用于防止回环。
+    private var _syncingSelection: Bool = false
     
     private lazy var _tableContainerView: BAScrollView = {
         let result: BAScrollView = BAScrollView.init()
         result.documentView = self._tableView
         result.hasVerticalScroller = false
         result.hasHorizontalScroller = true
-        result.autohidesScrollers = false
+        // 必须自动隐藏 + 悬浮样式：
+        // 之前是常驻的传统滚动条，在卡片底部占掉 15pt，把最后一行硬生生裁掉一半。
+        // 卡片高度是按「表头 + 行高」精确算出来的，容不下额外的滚动条轨道。
+        result.autohidesScrollers = true
+        result.scrollerStyle = NSScroller.Style.overlay
         result.enableXScroll = true
+        result.enableYScroll = false
+        return result
+    }()
+    
+    /// checkbox 表格的容器，两个方向都禁止滚动，滚轮事件直接透传给外层列表。
+    private lazy var _checkBoxContainerView: BAScrollView = {
+        let result: BAScrollView = BAScrollView.init()
+        result.documentView = self._checkBoxTableView
+        result.hasVerticalScroller = false
+        result.hasHorizontalScroller = false
+        result.autohidesScrollers = true
+        result.enableXScroll = false
         result.enableYScroll = false
         return result
     }()
     
     private lazy var _topBar: NSView = {
         let result: NSView = NSView.init()
+        return result
+    }()
+    
+    /// 卡片容器：白底 + 1px 描边 + 小圆角，把两张表格裹在一起，
+    /// 视觉上才像 VSCode 的一个面板，而不是直接飘在页面背景上的裸表格。
+    private lazy var _cardView: NSView = {
+        let result: NSView = NSView.init()
+        result.wantsLayer = true
+        result.layer?.backgroundColor = BAXCTheme.cardBackground.cgColor
+        result.layer?.borderColor = BAXCTheme.border.cgColor
+        result.layer?.borderWidth = 1
+        result.layer?.cornerRadius = BAXCTheme.Metrics.cornerRadius
+        result.layer?.masksToBounds = true
         return result
     }()
     
@@ -83,8 +146,8 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
-        result.lineBreakMode = NSLineBreakMode.byCharWrapping
-        result.font = NSFont.systemFont(ofSize: 24, weight: NSFont.Weight.bold)
+        result.lineBreakMode = NSLineBreakMode.byTruncatingTail
+        result.font = BAXCTheme.sectionTitleFont()
         return result
     }()
     
@@ -97,15 +160,14 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byClipping
-        result.font = NSFont.systemFont(ofSize: 16)
+        result.font = BAXCTheme.captionFont()
         return result
     }()
     
-    private lazy var _tipsBtn: NSButton = {
-        let result: NSButton = NSButton.init(title: "", target: self, action: #selector(onTipsBtnSelected(_:)))
-        result.bezelStyle = NSButton.BezelStyle.helpButton
-        result.imageScaling = NSImageScaling.scaleAxesIndependently
-        result.imagePosition = NSControl.ImagePosition.imageOnly
+    /// 说明按钮。系统 helpButton 是一个有立体感的圆形蓝按钮，和扁平风格冲突，
+    /// 这里换成一个只有文字的无边框「?」，hover 时才显出底色。
+    private lazy var _tipsBtn: BAXCButton = {
+        let result: BAXCButton = BAXCButton.init(text: "?", style: BAXCButton.Style.ghost, target: self, action: #selector(onTipsBtnSelected(_:)))
         return result
     }()
     
@@ -124,7 +186,9 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
         self._topBar.addSubview(self._sizeTextField)
         self._topBar.addSubview(self._tipsBtn)
         self._topBar.addSubview(self._selAllCheckBox)
-        self.addSubview(self._tableContainerView)
+        self.addSubview(self._cardView)
+        self._cardView.addSubview(self._tableContainerView)
+        self._cardView.addSubview(self._checkBoxContainerView)
     }
     
     required init?(coder: NSCoder) {
@@ -134,74 +198,166 @@ public class BAXCNestedTableCell: BAXCTableViewCell {
     public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         self._tableView.backgroundColor = BAXCTheme.nestedTableBackground
+        self._checkBoxTableView.backgroundColor = BAXCTheme.nestedTableBackground
         self._titleTextField.textColor = BAXCTheme.primaryText
         self._sizeTextField.textColor = BAXCTheme.secondaryText
+        self._cardView.layer?.backgroundColor = BAXCTheme.cardBackground.cgColor
+        self._cardView.layer?.borderColor = BAXCTheme.border.cgColor
+        self._tableView.gridColor = BAXCTheme.gridLine
+        self._checkBoxTableView.gridColor = BAXCTheme.gridLine
     }
     
     public override func prepareForReuse() {
         super.prepareForReuse()
         self.dataSource = nil
+        self._removeAllColumns()
+    }
+    
+    private func _removeAllColumns() {
+        self._columnsOwner = nil
         for item in self._columns {
             self._tableView.removeTableColumn(item)
         }
         self._columns.removeAll()
+        for item in self._checkBoxColumns {
+            self._checkBoxTableView.removeTableColumn(item)
+        }
+        self._checkBoxColumns.removeAll()
     }
     
     public override func layout() {
         super.layout()
         
-        self._titleTextField.stringValue = self.dataSource!.title()
+        guard let dataSource = self.dataSource else {
+            // cell 被复用后、重新绑定 data source 之前也会走到 layout，这里不能强解包。
+            return
+        }
+        
+        self._titleTextField.stringValue = dataSource.title()
         
         var newState = BAXCTPCheckBox.State.Part
-        if self.dataSource!.isAllChecked() == true {
-            if self.dataSource!.numberOfRows() == 0 {
+        if dataSource.isAllChecked() == true {
+            if dataSource.numberOfRows() == 0 {
                 newState = BAXCTPCheckBox.State.Uncheck
             } else {
                 newState = BAXCTPCheckBox.State.Check
             }
-        } else if self.dataSource!.isNoneChecked() == true {
+        } else if dataSource.isNoneChecked() == true {
             newState = BAXCTPCheckBox.State.Uncheck
         }
         self._selAllCheckBox.state = newState
         
-        let (totalSize, selectedSize) = self.dataSource!.size()
+        let (totalSize, selectedSize) = dataSource.size()
         self._updateSizeTextField(total: totalSize, selected: selectedSize)
         
-        var titleStrSize: CGSize = self._titleTextField.attributedStringValue.mc_sizeThatFits(maxWidth: CGFloat.greatestFiniteMagnitude, maxHeight: CGFloat.greatestFiniteMagnitude)
-        titleStrSize = CGSize.init(width: titleStrSize.width + 10, height: titleStrSize.height)
-        let sizeStrSize: CGSize = self._sizeTextField.attributedStringValue.mc_sizeThatFits(maxWidth: CGFloat.greatestFiniteMagnitude, maxHeight: CGFloat.greatestFiniteMagnitude)
-        let topBarHeight: CGFloat = 70
-        self._tableContainerView.frame = CGRect.init(x: 0, y: 0, width: self.bounds.width, height: self.bounds.height - topBarHeight)
-        self._topBar.frame = CGRect.init(x: 0, y: self._tableContainerView.frame.maxY, width: self.bounds.width, height: topBarHeight)
-        self._titleTextField.frame = CGRect.init(x: 0, y: 5, width: titleStrSize.width, height: 28)
-        self._selAllCheckBox.frame = CGRect.init(x: self.bounds.width - 16, y: 7, width: 16, height: 16)
-        self._sizeTextField.frame = CGRect.init(x: self._titleTextField.frame.maxX, y: 9, width: ceil(sizeStrSize.width) + 2, height: 16)
-        self._tipsBtn.frame = CGRect.init(x: self._sizeTextField.frame.maxX + 5, y: 2, width: 30, height: 30)
+        // 用控件自己的 sizeThatFits 而不是 attributedString 的 boundingRect：
+        // 后者不含 NSTextField 的内部留白，算出来比实际需要窄几个点，
+        // 结果每个分组标题都被截成了 "Derived D..." 这种样子。
+        let titleStrSize: CGSize = self._titleTextField.sizeThatFits(NSSize.init(width: CGFloat.greatestFiniteMagnitude, height: 0))
+        let sizeStrSize: CGSize = self._sizeTextField.sizeThatFits(NSSize.init(width: CGFloat.greatestFiniteMagnitude, height: 0))
+        let topBarHeight: CGFloat = BAXCNestedTableCell.topBarHeight
+        let bottomSpacing: CGFloat = BAXCNestedTableCell.cardBottomSpacing
+        let checkBoxWidth: CGFloat = BAXCNestedTableCell.checkBoxColumnWidth
+        let borderWidth: CGFloat = 1
         
-        for column in 0..<self.dataSource!.numberOfColumns() {
+        // 自下而上：卡片下方留白 -> 卡片 -> 标题栏
+        let cardHeight: CGFloat = max(self.bounds.height - topBarHeight - bottomSpacing, 0)
+        self._cardView.frame = CGRect.init(x: 0, y: bottomSpacing, width: self.bounds.width, height: cardHeight)
+        self._topBar.frame = CGRect.init(x: 0, y: self._cardView.frame.maxY, width: self.bounds.width, height: topBarHeight)
+        
+        // 卡片有 1px 描边，内部两张表要让出来，否则表头会把描边盖掉。
+        let innerWidth: CGFloat = max(self._cardView.frame.width - borderWidth * 2, 0)
+        let innerHeight: CGFloat = max(cardHeight - borderWidth * 2, 0)
+        let contentWidth: CGFloat = max(innerWidth - checkBoxWidth, 0)
+        // 内容区让出右侧固定宽度，checkbox 区贴右边缘，二者互不重叠。
+        self._tableContainerView.frame = CGRect.init(x: borderWidth, y: borderWidth, width: contentWidth, height: innerHeight)
+        self._checkBoxContainerView.frame = CGRect.init(x: borderWidth + contentWidth, y: borderWidth, width: checkBoxWidth, height: innerHeight)
+        
+        // 标题栏内部整体垂直居中，标题 / 容量 / 说明按钮从左往右依次排开
+        let titleWidth: CGFloat = min(ceil(titleStrSize.width) + 2, max(self.bounds.width - checkBoxWidth - 20, 0))
+        let titleHeight: CGFloat = ceil(titleStrSize.height) + 2
+        self._titleTextField.frame = CGRect.init(x: 0, y: floor((topBarHeight - titleHeight) / 2), width: titleWidth, height: titleHeight)
+        let sizeHeight: CGFloat = ceil(sizeStrSize.height) + 2
+        self._sizeTextField.frame = CGRect.init(x: self._titleTextField.frame.maxX + 8, y: floor((topBarHeight - sizeHeight) / 2), width: ceil(sizeStrSize.width) + 2, height: sizeHeight)
+        self._tipsBtn.frame = CGRect.init(x: self._sizeTextField.frame.maxX + 4, y: floor((topBarHeight - 18) / 2), width: 18, height: 18)
+        self._layoutSelAllCheckBox(topBarHeight: topBarHeight, checkBoxWidth: checkBoxWidth)
+        
+        let columnCount: Int = dataSource.numberOfColumns()
+        // layout 会被反复调用，之前这里每次都无条件 addTableColumn，列被成倍叠加，
+        // 表格实际宽度远超可视区，一打开就带着横向滚动条 —— 这正是 checkbox 被挤出视野的放大器。
+        // 列结构只跟 data source 有关，已经建好就不要重建。
+        if self._columnsOwner === dataSource && self._columns.count + self._checkBoxColumns.count == columnCount {
+            self._tableView.reloadData()
+            self._checkBoxTableView.reloadData()
+            return
+        }
+        self._removeAllColumns()
+        self._columnsOwner = dataSource
+        
+        let checkBoxColumnIndex: Int = columnCount - 1
+        for column in 0..<columnCount {
             let item: NSTableColumn = NSTableColumn.init(identifier: NSUserInterfaceItemIdentifier.init(String.init(format: "%d", column)))
-            item.minWidth = self.dataSource!.minWidthFor(column: column)
-            item.maxWidth = self.dataSource!.maxWidthFor(column: column)
-            if self.dataSource!.columnEverSetted == false {
-                let width = self.dataSource!.defaultWidthFor(column: column, totalWidth: self.bounds.width)
-                item.width = width
-                self.dataSource!.update(width: width, for: column)
-            } else {
-                item.width = self.dataSource!.widthFor(column: column)
+            item.headerCell = BAXCTableHeaderCell.init()
+            if column == checkBoxColumnIndex {
+                // 固定列不允许拖动，宽度写死，标题留空。
+                item.minWidth = checkBoxWidth
+                item.maxWidth = checkBoxWidth
+                item.width = checkBoxWidth
+                item.resizingMask = []
+                item.headerCell.title = " "
+                dataSource.update(width: checkBoxWidth, for: column)
+                self._checkBoxColumns.append(item)
+                self._checkBoxTableView.addTableColumn(item)
+                continue
             }
+            item.minWidth = dataSource.minWidthFor(column: column)
+            item.maxWidth = dataSource.maxWidthFor(column: column)
+            if dataSource.columnEverSetted == false {
+                // 各 data source 都按 `totalWidth - checkBoxColumnWidth` 分内容列，
+                // 这里补回 checkbox 宽度，算出来的内容列总和才正好等于内容区实宽。
+                // 再留 1pt：各列是按比例切分的，浮点累加可能比容器宽出零点几个点，
+                // 那样就会凭空多出一条横向滚动条。
+                let width = dataSource.defaultWidthFor(column: column, totalWidth: contentWidth + checkBoxWidth - 1)
+                item.width = width
+                dataSource.update(width: width, for: column)
+            } else {
+                item.width = dataSource.widthFor(column: column)
+            }
+            item.headerCell.title = dataSource.titleFor(column: column)
             self._columns.append(item)
-            item.headerCell = BAXCNestedTableHeaderCell.init()
-            item.headerCell.title = self.dataSource!.titleFor(column: column)
             self._tableView.addTableColumn(item)
         }
-        self.dataSource!.columnEverSetted = true
+        dataSource.columnEverSetted = true
         self._tableView.reloadData()
+        self._checkBoxTableView.reloadData()
+        // 列刚建好，这时才能问到真实的列矩形，重新摆一次全选框
+        self._layoutSelAllCheckBox(topBarHeight: topBarHeight, checkBoxWidth: checkBoxWidth)
     }
 }
 
 extension BAXCNestedTableCell {
+    /// 把分组标题栏右侧的全选框摆到和行内 checkbox 完全相同的竖线上。
+    ///
+    /// 不能按容器坐标自己算：NSTableView 的行 cell 并不是从 x=0 开始的，
+    /// 它会自己留一点内缩，算出来会差几个点。所以直接问表格要第 0 行第 0 列的实际矩形。
+    /// 列还没建好时先用容器居中兜底，建好后会再调用一次修正。
+    private func _layoutSelAllCheckBox(topBarHeight: CGFloat, checkBoxWidth: CGFloat) {
+        let size: CGFloat = BAXCNestedTableCell.checkBoxSize
+        var originX: CGFloat = self._checkBoxContainerView.frame.minX + floor((checkBoxWidth - size) / 2)
+        if self._checkBoxTableView.numberOfColumns > 0 && self._checkBoxTableView.numberOfRows > 0 {
+            let columnRect: CGRect = self._checkBoxTableView.frameOfCell(atColumn: 0, row: 0)
+            originX = self._checkBoxTableView.convert(columnRect, to: self).minX + floor((columnRect.width - size) / 2)
+        }
+        self._selAllCheckBox.frame = CGRect.init(x: originX, y: floor((topBarHeight - size) / 2), width: size, height: size)
+    }
+}
+
+extension BAXCNestedTableCell {
+    /// 不含任何数据行时分组占据的高度：标题栏 + 表头 + 卡片上下描边 + 卡片下方留白。
+    /// 以前是写死的 `70 + 45`，和实际渲染并不对应；现在由各部分实际尺寸推导，
+    /// 改动标题栏或表头高度时不用再回头调这里。
     public class func minHeight() -> CGFloat {
-        return 70 + 45
+        return self.topBarHeight + self.headerHeight + 2 + self.cardBottomSpacing
     }
 }
 
@@ -220,17 +376,25 @@ extension BAXCNestedTableCell {
     }
     
     @objc private func _onCopyMenuItemSelected() {
-        let row = self._tableView.clickedRow
+        let row = self._clickedRow()
         if self.delegate != nil {
             self.delegate!.onNestedCellCopyMenuItemSelected(cell: self, innerRow: row)
         }
     }
     
     @objc private func _onShowInFinderMenuItemSelected() {
-        let row = self._tableView.clickedRow
+        let row = self._clickedRow()
         if self.delegate != nil {
             self.delegate!.onNestedCellShowInFinderMenuItemSelected(cell: self, innerRow: row)
         }
+    }
+    
+    /// 两张表共用一份右键菜单，只有被点中的那张表会给出有效行号。
+    private func _clickedRow() -> Int {
+        if self._tableView.clickedRow >= 0 {
+            return self._tableView.clickedRow
+        }
+        return self._checkBoxTableView.clickedRow
     }
 }
 
@@ -246,6 +410,25 @@ extension BAXCNestedTableCell: NSTableViewDelegate {
     public func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
         return true
     }
+    
+    public func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        return BAXCTableRowView.init()
+    }
+    
+    /// 拆成两张表后选中态是各自独立的，这里互相同步一下，
+    /// 否则点一行只有左半边高亮、右侧 checkbox 区看起来像是断开的。
+    public func tableViewSelectionDidChange(_ notification: Notification) {
+        if self._syncingSelection == true {
+            return
+        }
+        guard let source = notification.object as? NSTableView else {
+            return
+        }
+        let target: NSTableView = (source === self._tableView) ? self._checkBoxTableView : self._tableView
+        self._syncingSelection = true
+        target.selectRowIndexes(source.selectedRowIndexes, byExtendingSelection: false)
+        self._syncingSelection = false
+    }
 }
 
 extension BAXCNestedTableCell: NSTableViewDataSource {
@@ -258,20 +441,30 @@ extension BAXCNestedTableCell: NSTableViewDataSource {
     }
     
     public func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let columnID: String = tableColumn!.identifier.rawValue
+        guard let dataSource = self.dataSource, let tableColumn = tableColumn else {
+            return nil
+        }
+        if row < 0 || row >= dataSource.numberOfRows() {
+            return nil
+        }
+        let columnID: String = tableColumn.identifier.rawValue
         let column: Int = Int(columnID) ?? 0
         var cell: NSTableCellView? = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier.init(columnID), owner: self) as? NSTableCellView
         if cell == nil {
-            cell = self.dataSource!.cell(for: row, column: column, delegate: self)
+            cell = dataSource.cell(for: row, column: column, delegate: self)
         }
-        self.dataSource!.setContent(for: cell!, row: row, column: column)
-        return cell
+        guard let resultCell = cell else {
+            return nil
+        }
+        dataSource.setContent(for: resultCell, row: row, column: column)
+        return resultCell
     }
 }
 
 extension BAXCNestedTableCell: BAXCCheckBoxCellDelegate {
     public func onCheckBoxSelected(cell: BAXCCheckBoxCell) -> BAXCTPCheckBox.State {
-        let row = self._tableView.row(for: cell)
+        // checkbox cell 现在挂在固定列表格上，行号必须从那张表取。
+        let row = self._checkBoxTableView.row(for: cell)
         if self.delegate != nil {
             return self.delegate!.onNestedCellCheckBoxSelected(cell: self, innerRow: row)
         } else {

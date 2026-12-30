@@ -19,9 +19,13 @@ public class BAXCShell {
         process.standardOutput = pipe
         process.standardError = pipe
 
+        let commandDesc: String = "\(launchPath) \(arguments.joined(separator: " "))"
+        BAXCLogger.debug("Shell run: \(commandDesc)")
+
         do {
             try BAXCShell._launch(process)
         } catch {
+            BAXCLogger.error("Shell launch failed: \(commandDesc), error: \(error.localizedDescription)")
             return (-1, "launch failed: \(error.localizedDescription)")
         }
 
@@ -30,6 +34,7 @@ public class BAXCShell {
             while process.isRunning {
                 if Date() > deadline {
                     process.terminate()
+                    BAXCLogger.error("Shell timeout(\(Int(timeout))s): \(commandDesc)")
                     return (-1, "timeout")
                 }
                 Thread.sleep(forTimeInterval: 0.05)
@@ -40,7 +45,12 @@ public class BAXCShell {
 
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         let output = String(data: data, encoding: .utf8) ?? ""
-        return (process.terminationStatus, output)
+        let status = process.terminationStatus
+        if status != 0 {
+            // 退出码非 0 往往就是清理没生效的根因，连同输出一起记下来。
+            BAXCLogger.warn("Shell exit \(status): \(commandDesc), output: \(output.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines))")
+        }
+        return (status, output)
     }
 
     private class func _launch(_ process: Process) throws {

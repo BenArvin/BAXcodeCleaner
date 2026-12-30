@@ -57,6 +57,11 @@ public class BAXCXcodeInfoManager {
         return BAXCFileUtil.assemblePath(self.simulatorCachesPath(), "dyld")!
     }
     
+    /// 并行测试时 Xcode 克隆出来的模拟器设备集，与常规模拟器相互独立
+    public class func xctestDevicesPath() -> String {
+        return BAXCFileUtil.assemblePath(self.libraryPath(), "Developer/XCTestDevices")!
+    }
+    
     public class func sysPrivatePath() -> String {
         return "/private"
     }

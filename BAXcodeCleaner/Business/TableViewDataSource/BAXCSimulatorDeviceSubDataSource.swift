@@ -17,7 +17,7 @@ public class BAXCSimulatorDeviceSubDataSource: BAXCTableViewSubDataSource {
     }
     
     public override func description() -> String {
-        return "Simulator devices and their data used by Xcode. Remove the ones you no longer need."
+        return "Simulator devices and their data used by Xcode. Remove the ones you no longer need.\n\nCleaning here also wipes the simulator clones Xcode leaves behind after parallel test runs (~/Library/Developer/XCTestDevices). They are temporary by design and get recreated on the next parallel test run, so they are not listed individually."
     }
 
     public override func numberOfRows() -> Int {
@@ -311,23 +311,30 @@ public class BAXCSimulatorDeviceSubDataSource: BAXCTableViewSubDataSource {
         }
         var superSelected = false
         var anyDeviceCleaned = false
+        var anyCleaned = false
         for (level, path, _, _, _, _, state) in self.simulatoInfos! {
             if level == 0 {
                 if state == 1 {
                     superSelected = true
                     anyDeviceCleaned = true
+                    anyCleaned = true
                     BAXCSimulatorDeviceTrashManager.clean(path)
                 } else {
                     superSelected = false
                 }
             } else {
                 if !superSelected && state == 1 {
+                    anyCleaned = true
                     BAXCFileUtil.recycle(path)
                 }
             }
         }
         if anyDeviceCleaned {
             BAXCSimulatorDeviceTrashManager.cleanUnavailable()
+        }
+        if anyCleaned {
+            // 并行测试克隆不单独展示，用户清理模拟器数据时一并清掉。
+            BAXCXCTestDevicesTrashManager.cleanAll()
         }
     }
     

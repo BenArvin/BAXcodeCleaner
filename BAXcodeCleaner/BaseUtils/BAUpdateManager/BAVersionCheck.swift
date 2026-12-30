@@ -29,6 +29,7 @@ public class BAVersionCheck {
                 let regexp = try NSRegularExpression.init(pattern: "href=\\\"\\/BenArvin\\/BAXcodeCleaner\\/releases\\/tag\\/.*?\"")
                 let checkResult: [NSTextCheckingResult] = regexp.matches(in: infoStr, options: NSRegularExpression.MatchingOptions.reportCompletion, range: NSRange.init(location: 0, length: infoStr.count))
                 guard let fullStrRange = checkResult.first?.range else {
+                    BAXCLogger.warn("Parse latest version failed: release tag not found in response.")
                     if let completion = completion {
                         completion(false, nil)
                     }
@@ -47,6 +48,7 @@ public class BAVersionCheck {
                     completion(true, versionStrTmp.replacingOccurrences(of: "\"", with: ""))
                 }
             } catch {
+                BAXCLogger.error("Parse latest version failed: \(error.localizedDescription)")
                 if let completion = completion {
                     completion(false, nil)
                 }
@@ -71,6 +73,7 @@ extension BAVersionCheck {
         let request: URLRequest = requestTmp as URLRequest
         URLSession.shared.dataTask(with: request) { (data, response, error) in
             if error != nil || data == nil || response == nil {
+                BAXCLogger.warn("Check update request failed: \(error?.localizedDescription ?? "empty response")")
                 if completion != nil {
                     completion!(false, nil)
                 }
@@ -82,6 +85,7 @@ extension BAVersionCheck {
                 if responseTmp.statusCode == 200 {
                     completion!(true, dataStr)
                 } else {
+                    BAXCLogger.warn("Check update request got HTTP \(responseTmp.statusCode).")
                     completion!(false, nil)
                 }
             }

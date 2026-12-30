@@ -102,6 +102,7 @@ public class BAXCSimulatorDeviceTrashManager: BAXCTrashDataManager {
         if path == nil || path!.isEmpty {
             return
         }
+        BAXCLogger.info("Removing simulator device: \(path!)")
         let udid: String? = BAXCFileUtil.splitAbnormalPath(path!)
         if udid != nil && !udid!.isEmpty {
             BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "delete", udid!])
@@ -114,6 +115,54 @@ public class BAXCSimulatorDeviceTrashManager: BAXCTrashDataManager {
 
     public class func cleanUnavailable() {
         BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "delete", "unavailable"])
+    }
+}
+
+/// 并行测试时 Xcode 克隆出来的模拟器。
+///
+/// 这些克隆位于独立的 device set(`~/Library/Developer/XCTestDevices`)，
+/// 不会出现在 Xcode 的运行目标菜单和 `xcrun simctl list` 里，所以容易无感堆积。
+/// 它们完全是临时产物，下次跑并行测试 Xcode 会重新克隆，用户没有「挑着删」的需求；
+/// 加上 `simctl clone` 走 APFS 克隆、多个设备共享物理块导致体积无法准确评估，
+/// 单独列成一个分组只会增加噪音，所以不对外展示，跟着模拟器清理一起整体清掉。
+public class BAXCXCTestDevicesTrashManager: BAXCTrashDataManager {
+    /// 清空整个并行测试 device set。
+    public class func cleanAll() {
+        let setPath: String = BAXCXcodeInfoManager.xctestDevicesPath()
+        guard let devicePaths = BAXCFileUtil.contentsOfDir(setPath) else {
+            return
+        }
+        var count: Int = 0
+        for pathItem in devicePaths {
+            let (_, isDir) = BAXCFileUtil.isPathExisted(pathItem)
+            if isDir == false {
+                continue
+            }
+            self.clean(pathItem)
+            count = count + 1
+        }
+        if count > 0 {
+            BAXCLogger.info("Parallel test simulators cleaned: \(count).")
+        }
+    }
+    
+    public override class func clean(_ path: String?) {
+        if path == nil || path!.isEmpty {
+            return
+        }
+        BAXCLogger.info("Removing parallel test simulator: \(path!)")
+        let setPath: String = BAXCXcodeInfoManager.xctestDevicesPath()
+        let udid: String? = BAXCFileUtil.splitAbnormalPath(path!)
+        if udid != nil && !udid!.isEmpty {
+            // --set 不可省略，否则 simctl 会操作常规模拟器设备集
+            BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "--set", setPath, "shutdown", udid!])
+            BAXCShell.run("/usr/bin/xcrun", arguments: ["simctl", "--set", setPath, "delete", udid!])
+        }
+        // simctl 在设备集损坏时会失败，残留目录兜底删除
+        let (existed, _) = BAXCFileUtil.isPathExisted(path!)
+        if existed {
+            BAXCFileUtil.recycle(path!)
+        }
     }
 }
 

@@ -29,8 +29,9 @@ public class BAXCFileSizeCell: BAXCTableViewCell {
         result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
-        result.lineBreakMode = NSLineBreakMode.byCharWrapping
-        result.font = NSFont.systemFont(ofSize: 18)
+        result.lineBreakMode = NSLineBreakMode.byClipping
+        // 尺寸是用来横向比较的数字，等宽字体对齐更好读
+        result.font = BAXCTheme.monoFont()
         return result
     }()
     
@@ -53,7 +54,8 @@ public class BAXCFileSizeCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        self._sizeTextField.frame = CGRect.init(x: 0, y: 0, width: self.bounds.width, height: self.bounds.height)
+        let padding: CGFloat = BAXCTheme.Metrics.cellPadding
+        self._sizeTextField.frame = CGRect.init(x: padding, y: 0, width: max(self.bounds.width - padding * 2, 0), height: self.bounds.height)
     }
     
     public override func viewDidChangeEffectiveAppearance() {

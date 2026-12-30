@@ -28,8 +28,8 @@ public class BAXCTitleCell: BAXCTableViewCell {
         result.textColor = BAXCTheme.primaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
-        result.lineBreakMode = NSLineBreakMode.byCharWrapping
-        result.font = NSFont.systemFont(ofSize: 18)
+        result.lineBreakMode = NSLineBreakMode.byTruncatingTail
+        result.font = BAXCTheme.bodyFont()
         return result
     }()
     
@@ -51,7 +51,8 @@ public class BAXCTitleCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        self._titleTextField.frame = CGRect.init(x: 5, y: 0, width: self.bounds.width - 5, height: self.bounds.height)
+        let padding: CGFloat = BAXCTheme.Metrics.cellPadding
+        self._titleTextField.frame = CGRect.init(x: padding, y: 0, width: max(self.bounds.width - padding * 2, 0), height: self.bounds.height)
     }
     
     public override func viewDidChangeEffectiveAppearance() {

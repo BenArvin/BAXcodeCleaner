@@ -70,6 +70,8 @@ extension BAXCFileUtil {
         do {
             try FileManager.default.removeItem(atPath: path)
         } catch {
+            // 删除失败直接影响清理结果，必须留痕。
+            BAXCLogger.error("Remove failed, path: \(path), error: \(error.localizedDescription)")
         }
     }
     
@@ -95,6 +97,7 @@ extension BAXCFileUtil {
         do {
             try items = FileManager.default.contentsOfDirectory(atPath: path)
         } catch {
+            self.logFileError("List directory failed", path: path, error: error)
             return nil
         }
         var result:[String] = []
@@ -127,6 +130,7 @@ extension BAXCFileUtil {
             do {
                 regexp = try NSRegularExpression.init(pattern: value)
             } catch {
+                BAXCLogger.error("Invalid search regexp: \(value), error: \(error.localizedDescription)")
                 return []
             }
         }
@@ -173,7 +177,28 @@ extension BAXCFileUtil {
                 self._search(in: itemURL, useRegexp: useRegexp, plainName: plainName, regexp: regexp, skipLink: skipLink, result: &result)
             }
         } catch {
+            self.logFileError("Search in directory failed", path: dirURL.path, error: error)
             return
+        }
+    }
+
+    /// 文件系统错误分级：
+    /// 扫描过程会大量撞上「无权限 / 刚被别的进程删掉」的目录，这是预期内的，
+    /// 用 debug 记录即可(不落盘)；其余未知错误才升级到 warn，保证日志文件里都是有效信息。
+    public class func logFileError(_ action: String, path: String, error: Error) {
+        let nsError = error as NSError
+        var expected: Bool = false
+        if nsError.domain == NSCocoaErrorDomain {
+            expected = nsError.code == NSFileReadNoPermissionError
+                || nsError.code == NSFileReadNoSuchFileError
+                || nsError.code == NSFileNoSuchFileError
+        } else if nsError.domain == NSPOSIXErrorDomain {
+            expected = nsError.code == Int(EACCES) || nsError.code == Int(ENOENT) || nsError.code == Int(EPERM)
+        }
+        if expected == true {
+            BAXCLogger.debug("\(action)(expected), path: \(path), error: \(nsError.code)")
+        } else {
+            BAXCLogger.warn("\(action), path: \(path), error: \(nsError.domain)(\(nsError.code)) \(error.localizedDescription)")
         }
     }
 }

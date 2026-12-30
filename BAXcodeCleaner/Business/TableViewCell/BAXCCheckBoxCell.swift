@@ -51,10 +51,11 @@ public class BAXCCheckBoxCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        self._checkBox.frame = CGRect.init(x: floor((self.bounds.width - 16) / 2),
-                                           y: floor((self.bounds.height - 16) / 2),
-                                           width: 16,
-                                           height: 16)
+        let size: CGFloat = BAXCNestedTableCell.checkBoxSize
+        self._checkBox.frame = CGRect.init(x: floor((self.bounds.width - size) / 2),
+                                           y: floor((self.bounds.height - size) / 2),
+                                           width: size,
+                                           height: size)
     }
 }
 

@@ -9,7 +9,13 @@
 import Cocoa
 
 autoreleasepool {
+    // 日志要在任何业务代码之前就绪，否则启动期的异常无处记录。
+    BAXCLogger.start()
+    BAXCLogger.installExceptionHandler()
+
     let app = NSApplication.shared
+    // 外观必须在任何窗口创建之前定下来，否则首屏控件会先按系统外观画一遍。
+    BAXCTheme.applyDefaultAppearance()
     let delegate = AppDelegate()
     app.delegate = delegate
     

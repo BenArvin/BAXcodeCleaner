@@ -29,9 +29,12 @@ public class BAXCTableViewSubDataSource: NSObject {
     public func totalHeight() -> CGFloat {
         var result: CGFloat = BAXCNestedTableCell.minHeight()
         for row in 0..<self.numberOfRows() {
+            // +1 对应 intercellSpacing 的高度，也就是横向分隔线占的那一行像素
             result = result + self.height(for: row) + 1
         }
-        return result < 200 ? 200 : result
+        // 以前这里兜了 200 的下限，用来给空分组撑出面积；
+        // 现在空分组整体不展示，再撑高度只会在卡片底部留下一块空白。
+        return result
     }
     
     public func title() -> String {
@@ -75,7 +78,7 @@ public class BAXCTableViewSubDataSource: NSObject {
     }
     
     public func height(for row: Int) -> CGFloat {
-        return 20
+        return BAXCTheme.Metrics.rowHeight
     }
     
     public func cell(for row: Int, column: Int, delegate: Any) -> NSTableCellView? {

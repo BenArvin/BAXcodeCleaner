@@ -47,6 +47,11 @@ public class BAXCTableViewDataSource {
         return result
     }()
     
+    /// 只包含「当前有内容」的 sub data source，外层 tableview 的行号直接映射到这里。
+    /// 由后台扫描线程写、主线程读，用锁保护。
+    private var _visibleSubDS: [BAXCTableViewSubDataSource] = []
+    private let _visibleLock: NSLock = NSLock()
+    
     init() {
     }
 }
@@ -54,7 +59,11 @@ public class BAXCTableViewDataSource {
 // MARK: - public methods
 extension BAXCTableViewDataSource {
     public func numberOfKinds() -> Int {
-        return self._subDS.count
+        self._visibleLock.lock()
+        defer {
+            self._visibleLock.unlock()
+        }
+        return self._visibleSubDS.count
     }
     
     public func height(for kind: Int) -> CGFloat {
@@ -67,16 +76,20 @@ extension BAXCTableViewDataSource {
         return result
     }
     
-    public func dataSourceForkind(_ kind: Int) -> BAXCTableViewSubDataSource {
-        return self._subDS[kind]
+    /// 行号可能滞后于后台刷新，所以这里返回可选值，调用方必须做空判断。
+    public func dataSourceForkind(_ kind: Int) -> BAXCTableViewSubDataSource? {
+        return self._subDataSource(for: kind)
     }
     
     public func refresh(_ completion: (() -> ())?) {
+        BAXCLogger.info("Scan started, \(self._subDS.count) kind(s).")
+        let startTime: Date = Date()
         let group = DispatchGroup.init()
         for subDSItem in self._subDS {
             group.enter()
             DispatchQueue.global().async{
                 subDSItem.refresh()
+                BAXCLogger.info("Scan finished: \(subDSItem.title()), rows: \(subDSItem.numberOfRows()), size: \(String.init(fromSize: subDSItem.size().0)).")
                 group.leave()
             }
         }
@@ -84,6 +97,11 @@ extension BAXCTableViewDataSource {
             guard let strongSelf = self else {
                 return
             }
+            strongSelf._rebuildVisibleSubDS()
+            BAXCLogger.info(String.init(format: "Scan all done in %.2fs, visible kind(s): %d, total size: %@.",
+                                        Date().timeIntervalSince(startTime),
+                                        strongSelf.numberOfKinds(),
+                                        String.init(fromSize: strongSelf.size().0)))
             if completion != nil {
                 completion!()
             }
@@ -149,15 +167,23 @@ extension BAXCTableViewDataSource {
     public func clean(_ completion: ((_: Bool, _: String?) -> ())?) {
         let (cleanEnable, errorMsg) = self._cleanCheck()
         if cleanEnable == false {
+            BAXCLogger.warn("Clean rejected by pre-check: \(errorMsg ?? "unknown reason").")
             if completion != nil {
                 completion!(false, errorMsg)
             }
             return
         }
+        let (_, selectedSize) = self.size()
+        BAXCLogger.info("Clean started, selected size: \(String.init(fromSize: selectedSize)).")
+        let startTime: Date = Date()
         let group = DispatchGroup.init()
         for subDSItem in self._subDS {
             group.enter()
             DispatchQueue.global().async{
+                let (_, subSelectedSize) = subDSItem.size()
+                if subSelectedSize > 0 || subDSItem.isNoneChecked() == false {
+                    BAXCLogger.info("Clean kind: \(subDSItem.title()), selected size: \(String.init(fromSize: subSelectedSize)).")
+                }
                 subDSItem.clean()
                 group.leave()
             }
@@ -166,6 +192,7 @@ extension BAXCTableViewDataSource {
             guard let strongSelf = self else {
                 return
             }
+            BAXCLogger.info(String.init(format: "Clean all done in %.2fs.", Date().timeIntervalSince(startTime)))
             if completion != nil {
                 completion!(true, nil)
             }
@@ -221,10 +248,33 @@ extension BAXCTableViewDataSource {
     }
     
     private func _subDataSource(for row: Int) -> BAXCTableViewSubDataSource? {
-        if row < 0 || row >= self._subDS.count {
+        self._visibleLock.lock()
+        defer {
+            self._visibleLock.unlock()
+        }
+        if row < 0 || row >= self._visibleSubDS.count {
             return nil
         }
-        return self._subDS[row]
+        return self._visibleSubDS[row]
+    }
+    
+    /// 扫描结束后重算可见列表：没有任何行的分组不占位，避免页面上出现一堆空表格。
+    private func _rebuildVisibleSubDS() {
+        var newVisible: [BAXCTableViewSubDataSource] = []
+        var hiddenTitles: [String] = []
+        for subDSItem in self._subDS {
+            if subDSItem.numberOfRows() > 0 {
+                newVisible.append(subDSItem)
+            } else {
+                hiddenTitles.append(subDSItem.title())
+            }
+        }
+        self._visibleLock.lock()
+        self._visibleSubDS = newVisible
+        self._visibleLock.unlock()
+        if hiddenTitles.isEmpty == false {
+            BAXCLogger.info("Empty kind(s) hidden: \(hiddenTitles.joined(separator: ", ")).")
+        }
     }
     
     public func _cleanCheck() -> (Bool, String?) {

@@ -18,7 +18,7 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
-        result.font = NSFont.systemFont(ofSize: 24, weight: NSFont.Weight.bold)
+        result.font = BAXCTheme.titleFont()
         result.stringValue = BAXCDefines.Repo.Name
         return result
     }()
@@ -28,11 +28,11 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
         result.isEditable = false
         result.isBordered = false
         result.backgroundColor = NSColor.clear
-        result.textColor = BAXCTheme.primaryText
+        result.textColor = BAXCTheme.secondaryText
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 0
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
-        result.font = NSFont.systemFont(ofSize: 18)
+        result.font = BAXCTheme.captionFont()
         result.stringValue = String.init(format: "%@(%@)", Bundle.main.mc_releaseVersion(), Bundle.main.mc_buildVersion())
         return result
     }()
@@ -44,8 +44,8 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
         result.backgroundColor = NSColor.clear
         result.alignment = NSTextAlignment.center
         let attrStr: NSMutableAttributedString = NSMutableAttributedString.init()
-        attrStr.append(NSAttributedString.init(string: "GitHub: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
-        attrStr.append(NSAttributedString.init(string: BAXCDefines.Repo.Address, attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.Address, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
+        attrStr.append(NSAttributedString.init(string: "GitHub: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
+        attrStr.append(NSAttributedString.init(string: BAXCDefines.Repo.Address, attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.Address, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
         result.textStorage?.setAttributedString(attrStr)
         return result
     }()
@@ -57,8 +57,8 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
         result.backgroundColor = NSColor.clear
         result.alignment = NSTextAlignment.center
         let attrStr: NSMutableAttributedString = NSMutableAttributedString.init()
-        attrStr.append(NSAttributedString.init(string: "License: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
-        attrStr.append(NSAttributedString.init(string: "GNU GPL", attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.License, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
+        attrStr.append(NSAttributedString.init(string: "License: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
+        attrStr.append(NSAttributedString.init(string: "GNU GPL", attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.License, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
         result.textStorage?.setAttributedString(attrStr)
         return result
     }()
@@ -72,7 +72,7 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
             guard let strongSelf = self else { return }
             strongSelf.view.layer?.backgroundColor = BAXCTheme.windowBackground.cgColor
             strongSelf._titleTextField.textColor = BAXCTheme.primaryText
-            strongSelf._versionTextField.textColor = BAXCTheme.primaryText
+            strongSelf._versionTextField.textColor = BAXCTheme.secondaryText
             strongSelf._refreshAttributedTextOnAppearanceChange()
         }
     }
@@ -93,21 +93,31 @@ private class BAXCSelfIntroductionVC: NSViewController, NSTextViewDelegate {
     
     override func viewWillLayout() {
         super.viewWillLayout()
-        self._titleTextField.frame = CGRect.init(x: 15, y: self.view.bounds.height - 30, width: self.view.bounds.width - 30, height: 30)
-        self._versionTextField.frame = CGRect.init(x: 15, y: self._titleTextField.frame.minY - 20 - 5, width: self.view.bounds.width - 30, height: 20)
-        self._licenseTextView.frame = CGRect.init(x: 15, y: 10, width: self.view.bounds.width - 30, height: 20)
-        self._introTextView.frame = CGRect.init(x: 15, y: self._licenseTextView.frame.maxY + 10, width: self.view.bounds.width - 30, height: self._versionTextField.frame.minY - 15 - self._licenseTextView.frame.maxY - 10)
+        let margin: CGFloat = BAXCTheme.Metrics.pageMargin
+        let contentWidth: CGFloat = max(self.view.bounds.width - margin * 2, 0)
+        // 两个 TextView 的高度按内容实测。仓库地址在窄窗口里会折成两行，
+        // 之前写死 20pt 全靠 NSTextView 不裁剪才碰巧显示出来，换个字号就会丢行。
+        var cursorY: CGFloat = self.view.bounds.height - margin - 28
+        self._titleTextField.frame = CGRect.init(x: margin, y: cursorY, width: contentWidth, height: 28)
+        cursorY = cursorY - 20
+        self._versionTextField.frame = CGRect.init(x: margin, y: cursorY, width: contentWidth, height: 18)
+        let introHeight: CGFloat = ceil(self._introTextView.attributedString().mc_sizeThatFits(maxWidth: contentWidth, maxHeight: CGFloat.greatestFiniteMagnitude).height) + 4
+        cursorY = cursorY - 12 - introHeight
+        self._introTextView.frame = CGRect.init(x: margin, y: cursorY, width: contentWidth, height: introHeight)
+        let licenseHeight: CGFloat = ceil(self._licenseTextView.attributedString().mc_sizeThatFits(maxWidth: contentWidth, maxHeight: CGFloat.greatestFiniteMagnitude).height) + 4
+        cursorY = cursorY - 8 - licenseHeight
+        self._licenseTextView.frame = CGRect.init(x: margin, y: cursorY, width: contentWidth, height: licenseHeight)
     }
     
     fileprivate func _refreshAttributedTextOnAppearanceChange() {
         let introAttr: NSMutableAttributedString = NSMutableAttributedString.init()
-        introAttr.append(NSAttributedString.init(string: "GitHub: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
-        introAttr.append(NSAttributedString.init(string: BAXCDefines.Repo.Address, attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.Address, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
+        introAttr.append(NSAttributedString.init(string: "GitHub: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
+        introAttr.append(NSAttributedString.init(string: BAXCDefines.Repo.Address, attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.Address, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
         self._introTextView.textStorage?.setAttributedString(introAttr)
         
         let licenseAttr: NSMutableAttributedString = NSMutableAttributedString.init()
-        licenseAttr.append(NSAttributedString.init(string: "License: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
-        licenseAttr.append(NSAttributedString.init(string: "GNU GPL", attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.License, NSAttributedString.Key.font: NSFont.systemFont(ofSize: 18)]))
+        licenseAttr.append(NSAttributedString.init(string: "License: ", attributes: [NSAttributedString.Key.foregroundColor: BAXCTheme.primaryText, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
+        licenseAttr.append(NSAttributedString.init(string: "GNU GPL", attributes: [NSAttributedString.Key.link : BAXCDefines.Repo.License, NSAttributedString.Key.font: BAXCTheme.bodyFont()]))
         self._licenseTextView.textStorage?.setAttributedString(licenseAttr)
     }
 }

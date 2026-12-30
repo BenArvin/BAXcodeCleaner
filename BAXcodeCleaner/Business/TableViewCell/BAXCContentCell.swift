@@ -25,11 +25,13 @@ public class BAXCContentCell: BAXCTableViewCell {
         result.isBordered = false
         result.isSelectable = false
         result.backgroundColor = NSColor.clear
-        result.textColor = BAXCTheme.primaryText
+        // 路径、时间这类是辅助信息，用次级色，让名称列更突出
+        result.textColor = BAXCTheme.secondaryText
         result.alignment = NSTextAlignment.left
         result.maximumNumberOfLines = 1
-        result.lineBreakMode = NSLineBreakMode.byCharWrapping
-        result.font = NSFont.systemFont(ofSize: 18)
+        // 路径按中间省略，头尾都是定位时最有用的部分
+        result.lineBreakMode = NSLineBreakMode.byTruncatingMiddle
+        result.font = BAXCTheme.bodyFont()
         return result
     }()
     
@@ -52,11 +54,12 @@ public class BAXCContentCell: BAXCTableViewCell {
     
     public override func layout() {
         super.layout()
-        self._contentTextField.frame = CGRect.init(x: 0, y: 0, width: self.bounds.width, height: self.bounds.height)
+        let padding: CGFloat = BAXCTheme.Metrics.cellPadding
+        self._contentTextField.frame = CGRect.init(x: padding, y: 0, width: max(self.bounds.width - padding * 2, 0), height: self.bounds.height)
     }
     
     public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        self._contentTextField.textColor = BAXCTheme.primaryText
+        self._contentTextField.textColor = BAXCTheme.secondaryText
     }
 }

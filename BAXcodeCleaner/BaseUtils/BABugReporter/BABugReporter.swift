@@ -41,6 +41,7 @@ extension BABugReporter {
         if self._displaying == true {
             return
         }
+        BAXCLogger.info("Bug report window opened.")
         self._displaying = true
         if self._rootVC == nil {
             self._rootVC = BABugReporterVC()

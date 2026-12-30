@@ -54,7 +54,7 @@ public class BAXCProgressIndicator: NSView {
         result.alignment = NSTextAlignment.center
         result.maximumNumberOfLines = 1
         result.lineBreakMode = NSLineBreakMode.byWordWrapping
-        result.font = NSFont.systemFont(ofSize: 14)
+        result.font = BAXCTheme.bodyFont()
         return result
     }()
     

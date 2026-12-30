@@ -41,11 +41,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ aNotification: Notification) {
+        BAXCLogger.info("Application will terminate.")
+        BAXCLogger.flush()
     }
 }
 
 extension AppDelegate: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
+        BAXCLogger.info("Main window closed, exiting.")
+        // exit(0) 会跳过 applicationWillTerminate，这里必须先把缓冲落盘。
+        BAXCLogger.flush()
         exit(0)
     }
 }
@@ -57,6 +62,8 @@ extension AppDelegate {
     }
     
     @objc func quitAction() {
+        BAXCLogger.info("Quit menu item selected.")
+        BAXCLogger.flush()
         exit(0)
     }
     

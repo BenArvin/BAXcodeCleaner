@@ -15,6 +15,8 @@ public class BAXCPlistAnalyzer {
         }
         let dic: NSDictionary? = NSDictionary(contentsOfFile: path!)
         if dic == nil {
+            // 扫描时大量目录本来就没有对应 plist，属于预期情况，只记 debug。
+            BAXCLogger.debug("Read plist failed, path: \(path!)")
             return nil
         }
         return dic!.value(forKey: key!)
